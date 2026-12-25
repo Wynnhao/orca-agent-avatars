@@ -2,6 +2,15 @@
 
 **15 seamless-loop animated APNG & static PNG avatars for mainstream AI agents** — **v1.2.0 Avatar Studio & Export Gallery** is a sleek, self-contained, 100% policy-compliant Orca plugin featuring live 60fps Canvas2D previews, **8 curated color themes**, read-only local Bot matching with deterministic distinct-color recommendations, and official **PNG / APNG export** via `window.orca.files.saveAs`.
 
+> [!NOTE]
+> **Why Export-Only Right Now? (Roadmap & Waiting for Official Orca API)**
+>
+> We originally built full end-to-end automation for this plugin — including **one-click Bot avatar apply**, **automatic animated APNG ↔ static PNG switching based on Bot working/idle state**, **auto-adaptation when switching a Bot's base agent**, and **automatic multi-Bot color differentiation** (see `v1.1.0` in commit history).
+>
+> During the Orca Community Plugin Directory review ([Issue #1](https://github.com/Wynnhao/orca-agent-avatars/issues/1)), those write/auto-apply features had to be removed because **Orca does not yet expose an official Host API or `orca bot` CLI subcommand for setting Bot avatars or subscribing to Bot live status**, and directory security policy prohibits calling Orca's internal `RuntimeClient` / private RPCs.
+>
+> To meet community security requirements, `v1.2.0` uses official `window.orca.files.saveAs` export for now. **As soon as Orca adds official Bot avatar & status APIs, we will bring back one-click apply and automatic working/idle animation switching right away!**
+
 ![Agent Avatars Cover](assets/cover.png)
 
 ## Features (v1.2.0)
@@ -65,6 +74,15 @@ orca plugin open agent-avatars
 ## 中文简介
 
 **Agent Avatars v1.2.0** 是一款轻量、零外部依赖、**100% 符合 Orca 官方社区插件规范**的头像工坊与导出画廊插件，内置 **15 款主流 AI Agent 无缝循环 512×512 动态 APNG / 静态 PNG 头像**。
+
+> [!NOTE]
+> **为什么当前市场版暂仅支持导出、不能一键/自动换头像？**
+>
+> 本项目其实已经完整实现过 **一键应用到 Bot、工作动态 APNG ↔ 空闲静态 PNG 自动切换、更换基座模型自动换头像、同基座多 Bot 自动分配不同配色** 等全自动体验（可参考仓库历史 `v1.1.0`）。
+>
+> 但在 Orca 官方社区插件市场审核（[Issue #1](https://github.com/Wynnhao/orca-agent-avatars/issues/1)）中，由于 **Orca 目前尚未开放设置 Bot 头像与订阅 Bot 运行状态的公开 Host API 或 `orca bot` CLI 子命令**，且社区市场安全规范明确禁止插件加载内部 `RuntimeClient` 或调用私有写操作 RPC，因此上架版本 `v1.2.0` 暂时只能收敛为「只读智能推荐 + 官方文件导出」。
+>
+> **待 Orca 官方开放正式的 Bot 头像与状态公开接口后，我们将第一时间恢复一键应用与状态动静自动切换！**
 
 ### v1.2.0 核心特性
 
