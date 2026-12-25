@@ -148,11 +148,18 @@ test('worker activate registers all required panel RPC handlers and persists pre
     }
   }
 
+  process.env.ORCA_AGENT_AVATARS_OFFLINE = '1'
   activate(mockOrca as never)
 
   for (const rpc of [
     'avatars.init',
     'avatars.savePreference',
+    'avatars.cacheStatus',
+    'avatars.cacheMaster',
+    'avatars.getAutoSync',
+    'avatars.setAutoSync',
+    'avatars.setBotOverride',
+    'avatars.syncNow',
     'avatars.stageFrame',
     'avatars.exportApng',
     'avatars.apply',

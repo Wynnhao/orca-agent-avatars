@@ -47,7 +47,7 @@
     }
 
     header {
-      padding: 12px 12px 10px;
+      padding: 10px 12px 9px;
       border-bottom: 1px solid var(--border);
       background: var(--surface);
       position: sticky;
@@ -60,7 +60,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .brand {
@@ -90,7 +90,8 @@
     .brand-sub {
       font-size: 10px;
       color: var(--muted);
-      margin-left: 4px;
+      margin-left: 2px;
+      white-space: nowrap;
     }
 
     .icon-btn {
@@ -99,15 +100,94 @@
       color: var(--text);
       border-radius: 8px;
       padding: 4px 8px;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s, border-color 0.15s;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
       white-space: nowrap;
     }
     .icon-btn:hover { border-color: var(--accent); }
+    .icon-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
     .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
+    /* Smart Auto-Sync Bar */
+    .autosync-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    .autosync-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+    .pill-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .pill-toggle:hover { border-color: var(--accent); color: var(--text); }
+    .pill-toggle.on {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+      opacity: 0.55;
+      transition: all 0.15s;
+    }
+    .pill-toggle.on .pill-dot {
+      background: var(--success);
+      opacity: 1;
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.7);
+    }
+    .autosync-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .cache-pill {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 7px;
+      white-space: nowrap;
+    }
+    .cache-pill.ready {
+      color: var(--success);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    /* Bot selector */
     .bot-bar {
       display: flex;
       gap: 6px;
@@ -116,6 +196,7 @@
       scrollbar-width: thin;
     }
     .bot-chip {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 6px;
@@ -127,26 +208,51 @@
       cursor: pointer;
       flex-shrink: 0;
       transition: all 0.15s;
-      max-width: 170px;
+      max-width: 185px;
     }
     .bot-chip:hover { border-color: var(--accent); }
     .bot-chip.active {
       border-color: var(--accent);
       background: var(--accent-soft);
     }
+    .bot-avatar-wrap {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+    }
     .bot-chip img, .bot-chip .bot-fallback {
       width: 24px;
       height: 24px;
       border-radius: 6px;
       object-fit: cover;
-      flex-shrink: 0;
-      background: #1e293b;
       display: flex;
       align-items: center;
       justify-content: center;
+      background: #1e293b;
       font-size: 10px;
       font-weight: 700;
       color: #e2e8f0;
+    }
+    .status-dot {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+      border: 1.5px solid var(--surface-elevated);
+    }
+    .status-dot.working {
+      background: var(--success);
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
     }
     .bot-chip-meta {
       display: flex;
@@ -160,12 +266,77 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 4px;
     }
     .bot-chip-agent {
       font-size: 9px;
       color: var(--muted);
       text-transform: uppercase;
       letter-spacing: 0.03em;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .theme-tiny-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* Per-bot override & swatch bar */
+    .bot-override-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 2px;
+      padding: 5px 7px;
+      border-radius: 9px;
+      border: 1px dashed var(--border);
+      background: var(--bg);
+    }
+    .swatch-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .swatch-auto {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .swatch-auto.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+    .swatch-dot {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+    html.light .swatch-dot {
+      border-color: rgba(15, 23, 42, 0.2);
+    }
+    .swatch-dot:hover { transform: scale(1.15); }
+    .swatch-dot.active {
+      box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent);
+      transform: scale(1.12);
     }
 
     .controls-row {
@@ -174,7 +345,7 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 6px;
-      margin-top: 6px;
+      margin-top: 7px;
     }
     .segmented {
       display: inline-flex;
@@ -204,9 +375,9 @@
     }
 
     main {
-      padding: 12px;
+      padding: 10px 12px;
       flex: 1;
-      padding-bottom: 102px;
+      padding-bottom: 104px;
     }
     .section-label {
       display: flex;
@@ -221,7 +392,7 @@
     .grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
+      gap: 9px;
     }
     @media (max-width: 300px) {
       .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -259,7 +430,7 @@
     .card canvas {
       border-radius: 10px;
       display: block;
-      transition: width 0.15s ease, height 0.15s ease;
+      transition: width 0.15s ease, height 0.15s ease, filter 0.18s ease;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     }
     .card-name {
@@ -291,7 +462,7 @@
       bottom: 0;
       background: var(--surface);
       border-top: 1px solid var(--border);
-      padding: 10px 12px;
+      padding: 9px 12px;
       display: flex;
       flex-direction: column;
       gap: 7px;
@@ -314,6 +485,7 @@
       border-radius: 8px;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
       flex-shrink: 0;
+      transition: filter 0.18s ease;
     }
     .selected-info {
       min-width: 0;
@@ -324,6 +496,9 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
     .selected-sub {
       font-size: 10px;
@@ -401,7 +576,7 @@
       <div class="brand">
         <canvas id="brandCanvas" class="brand-dot" width="512" height="512"></canvas>
         <h1 id="titleText">Agent Avatars</h1>
-        <span class="brand-sub" id="subtitleText">15 seamless</span>
+        <span class="brand-sub" id="subtitleText">v1.1 · 15 seamless</span>
       </div>
       <div class="actions-mini">
         <button class="icon-btn" id="langBtn" type="button">EN</button>
@@ -409,7 +584,38 @@
       </div>
     </div>
 
+    <!-- Smart Auto-Sync Control Bar -->
+    <div class="autosync-bar">
+      <div class="autosync-pills">
+        <button type="button" class="pill-toggle" id="toggleMotion" title="">
+          <span class="pill-dot"></span>
+          <span id="toggleMotionLabel">状态动静联动</span>
+        </button>
+        <button type="button" class="pill-toggle" id="toggleModel" title="">
+          <span class="pill-dot"></span>
+          <span id="toggleModelLabel">基座自动适配</span>
+        </button>
+        <button type="button" class="pill-toggle" id="toggleVariant" title="">
+          <span class="pill-dot"></span>
+          <span id="toggleVariantLabel">同基座多色</span>
+        </button>
+      </div>
+      <div class="autosync-right">
+        <span class="cache-pill" id="cachePill">0/15 母版</span>
+        <button type="button" class="icon-btn" id="syncNowBtn" style="display:none;padding:2px 7px;font-size:10px;">立即同步</button>
+      </div>
+    </div>
+
     <div id="botBar" class="bot-bar"></div>
+
+    <!-- Selected Bot inline override & 8-color swatch picker -->
+    <div id="botOverrideBar" class="bot-override-bar" style="display:none;">
+      <div class="swatch-row" id="swatchRow"></div>
+      <div class="actions-mini">
+        <button type="button" class="icon-btn" id="lockAvatarBtn" style="padding:2px 7px;font-size:10px;">锁定形象</button>
+        <button type="button" class="icon-btn" id="exemptBtn" style="padding:2px 7px;font-size:10px;">排除自动</button>
+      </div>
+    </div>
 
     <div class="controls-row">
       <div class="segmented" id="modeToggle">
@@ -427,7 +633,7 @@
 
   <main>
     <div class="section-label">
-      <span id="galleryLabel">选择头像（点击实时预览）</span>
+      <span id="galleryLabel">选择头像（60fps 实时预览）</span>
       <span id="selectedBotHint"></span>
     </div>
     <div id="grid" class="grid"></div>
@@ -438,7 +644,10 @@
       <div class="selected-preview">
         <canvas id="footerPreview" width="512" height="512" style="width:32px;height:32px;"></canvas>
         <div class="selected-info">
-          <div class="selected-title" id="selectedName">Claude Code</div>
+          <div class="selected-title">
+            <span id="selectedName">Claude Code</span>
+            <span id="selectedThemeTag" class="cache-pill" style="font-size:9px;padding:1px 6px;"></span>
+          </div>
           <div class="selected-sub" id="selectedMeta">512×512 · 24f APNG</div>
         </div>
       </div>
@@ -460,10 +669,28 @@
       const LOOP_SECONDS = 1.6;
       const EXPORT_FPS = 15;
 
+      const DEFAULT_THEMES = [
+        { id: 'default', nameEn: 'Original', nameZh: '原版色', swatchHex: '#64748B', targetHue: null },
+        { id: 'emerald', nameEn: 'Emerald', nameZh: '翡翠绿', swatchHex: '#10B981', targetHue: 158 },
+        { id: 'amber', nameEn: 'Amber', nameZh: '琥珀金', swatchHex: '#F59E0B', targetHue: 38 },
+        { id: 'coral', nameEn: 'Coral', nameZh: '珊瑚红', swatchHex: '#F43F5E', targetHue: 350 },
+        { id: 'cyan', nameEn: 'Cyan', nameZh: '冰海青', swatchHex: '#06B6D4', targetHue: 189 },
+        { id: 'rose', nameEn: 'Rose', nameZh: '樱花粉', swatchHex: '#EC4899', targetHue: 325 },
+        { id: 'violet', nameEn: 'Violet', nameZh: '霓虹紫', swatchHex: '#8B5CF6', targetHue: 263 },
+        { id: 'orange', nameEn: 'Orange', nameZh: '电光橙', swatchHex: '#F97316', targetHue: 24 }
+      ];
+
+      // Approximate base hues for live CSS preview before instant PLTE recoloring
+      const AVATAR_BASE_HUE = {
+        claude: 18, codex: 160, kimi: 205, gemini: 265, deepseek: 225,
+        grok: 215, cursor: 215, minimax: 348, trae: 350, copilot: 200,
+        qwen: 258, zcode: 192, qoder: 272, codebuddy: 170, orca: 205
+      };
+
       const I18N = {
         zh: {
           title: 'Agent Avatars',
-          subtitle: '15 款无缝动态',
+          subtitle: 'v1.1 · 智能联动',
           anim: '动态 APNG',
           stat: '静态 PNG',
           restore: '还原备份',
@@ -483,11 +710,25 @@
           metaStatic: '512×512 · 高清静态 PNG',
           targetPrefix: '目标：',
           langSwitch: 'EN',
-          refresh: '刷新'
+          refresh: '刷新',
+          motionToggle: '状态动静联动',
+          modelToggle: '基座自动适配',
+          variantToggle: '同基座多色',
+          syncNow: '立即同步',
+          synced: '已完成同步',
+          mastersReady: '母版就绪',
+          mastersCaching: '缓存母版',
+          autoColor: '自动',
+          lockAvatar: '锁定形象',
+          lockedAvatar: '已锁定',
+          exempt: '排除自动',
+          exempted: '已排除',
+          working: '工作中',
+          idle: '空闲'
         },
         en: {
           title: 'Agent Avatars',
-          subtitle: '15 seamless',
+          subtitle: 'v1.1 · Smart Sync',
           anim: 'Animated APNG',
           stat: 'Static PNG',
           restore: 'Restore',
@@ -507,7 +748,21 @@
           metaStatic: '512×512 · Crisp static PNG',
           targetPrefix: 'Target: ',
           langSwitch: '中文',
-          refresh: 'Refresh'
+          refresh: 'Refresh',
+          motionToggle: 'Motion on Work',
+          modelToggle: 'Auto Base Model',
+          variantToggle: 'Distinct Colors',
+          syncNow: 'Sync Now',
+          synced: 'Synced',
+          mastersReady: 'Masters Ready',
+          mastersCaching: 'Caching',
+          autoColor: 'Auto',
+          lockAvatar: 'Lock Avatar',
+          lockedAvatar: 'Locked',
+          exempt: 'Exempt',
+          exempted: 'Exempted',
+          working: 'Working',
+          idle: 'Idle'
         }
       };
 
@@ -518,6 +773,19 @@
         bots: [],
         selectedBotKey: null,
         selectedAvatarId: 'claude',
+        selectedThemeId: 'default',
+        themes: DEFAULT_THEMES,
+        cachedMasters: [],
+        totalMasters: R.AGENTS.length,
+        prewarming: false,
+        autoSyncConfig: {
+          autoStateMotion: false,
+          autoModelAvatar: false,
+          autoVariantColors: false,
+          idleDebounceMs: 3500,
+          pollIntervalMs: 2000,
+          perBot: {}
+        },
         busy: false
       };
 
@@ -550,6 +818,41 @@
         return R.AGENTS.find((a) => a.id === id) || R.AGENTS[0];
       }
 
+      function getThemeInfo(id) {
+        return state.themes.find((th) => th.id === id) || state.themes[0];
+      }
+
+      function getPreviewCssFilter(avatarId, themeId) {
+        if (!themeId || themeId === 'default') return 'none';
+        const theme = getThemeInfo(themeId);
+        if (!theme || theme.targetHue === null) return 'none';
+        const baseHue = AVATAR_BASE_HUE[avatarId] ?? 210;
+        const delta = ((theme.targetHue - baseHue + 540) % 360) - 180;
+        const isMono = avatarId === 'grok' || avatarId === 'cursor' || avatarId === 'orca';
+        if (isMono) {
+          return `sepia(0.62) hue-rotate(${Math.round(theme.targetHue - 38)}deg) saturate(1.45)`;
+        }
+        return `hue-rotate(${Math.round(delta)}deg) saturate(1.08)`;
+      }
+
+      function anyAutoOn() {
+        const c = state.autoSyncConfig;
+        return Boolean(c.autoStateMotion || c.autoModelAvatar || c.autoVariantColors);
+      }
+
+      function updateCachePill() {
+        const pill = document.getElementById('cachePill');
+        const count = state.cachedMasters.length;
+        const total = state.totalMasters || R.AGENTS.length;
+        if (count >= total) {
+          pill.textContent = `${count}/${total} ${t('mastersReady')}`;
+          pill.classList.add('ready');
+        } else {
+          pill.textContent = `${count}/${total} ${state.prewarming ? t('mastersCaching') + '…' : t('mastersReady')}`;
+          pill.classList.remove('ready');
+        }
+      }
+
       function applyTexts() {
         document.getElementById('titleText').textContent = t('title');
         document.getElementById('subtitleText').textContent = t('subtitle');
@@ -562,10 +865,32 @@
         document.getElementById('langBtn').textContent = t('langSwitch');
         document.getElementById('refreshBtn').title = t('refresh');
 
+        document.getElementById('toggleMotionLabel').textContent = t('motionToggle');
+        document.getElementById('toggleModelLabel').textContent = t('modelToggle');
+        document.getElementById('toggleVariantLabel').textContent = t('variantToggle');
+        document.getElementById('toggleMotion').classList.toggle('on', state.autoSyncConfig.autoStateMotion === true);
+        document.getElementById('toggleModel').classList.toggle('on', state.autoSyncConfig.autoModelAvatar === true);
+        document.getElementById('toggleVariant').classList.toggle('on', state.autoSyncConfig.autoVariantColors === true);
+
+        const syncNowBtn = document.getElementById('syncNowBtn');
+        syncNowBtn.textContent = t('syncNow');
+        syncNowBtn.style.display = anyAutoOn() ? 'inline-block' : 'none';
+        syncNowBtn.disabled = state.busy;
+
+        updateCachePill();
+
         const bot = getSelectedBot();
-        document.getElementById('selectedBotHint').textContent = bot ? t('targetPrefix') + bot.name : '';
+        document.getElementById('selectedBotHint').textContent = bot
+          ? `${t('targetPrefix')}${bot.name} (${bot.isWorking ? t('working') : t('idle')})`
+          : '';
         const agent = getAgentInfo(state.selectedAvatarId);
         document.getElementById('selectedName').textContent = state.lang === 'zh' ? agent.zhName : agent.name;
+        const theme = getThemeInfo(state.selectedThemeId);
+        const tag = document.getElementById('selectedThemeTag');
+        tag.textContent = state.lang === 'zh' ? theme.nameZh : theme.nameEn;
+        tag.style.borderColor = theme.id === 'default' ? 'var(--border)' : theme.swatchHex;
+        tag.style.color = theme.id === 'default' ? 'var(--muted)' : theme.swatchHex;
+
         document.getElementById('selectedMeta').textContent = state.mode === 'animated' ? t('metaAnim') : t('metaStatic');
 
         document.querySelectorAll('#modeToggle button').forEach((btn) => {
@@ -575,17 +900,79 @@
           btn.classList.toggle('active', Number(btn.dataset.size) === state.previewSize);
         });
 
-        const restoreBtn = document.getElementById('restoreBtn');
-        restoreBtn.disabled = state.busy || !bot || !bot.hasBackup;
-
-        const applyBtn = document.getElementById('applyBtn');
-        applyBtn.disabled = state.busy || !bot;
-
-        const dlBtn = document.getElementById('downloadBtn');
-        dlBtn.disabled = state.busy;
+        document.getElementById('restoreBtn').disabled = state.busy || !bot || !bot.hasBackup;
+        document.getElementById('applyBtn').disabled = state.busy || !bot;
+        document.getElementById('downloadBtn').disabled = state.busy;
 
         footerCanvas.style.width = state.previewSize + 'px';
         footerCanvas.style.height = state.previewSize + 'px';
+        footerCanvas.style.filter = getPreviewCssFilter(state.selectedAvatarId, state.selectedThemeId);
+
+        const overrideBar = document.getElementById('botOverrideBar');
+        if (bot) {
+          overrideBar.style.display = 'flex';
+          const lockBtn = document.getElementById('lockAvatarBtn');
+          lockBtn.textContent = bot.lockedAvatar ? '🔒 ' + t('lockedAvatar') : t('lockAvatar');
+          lockBtn.classList.toggle('active', Boolean(bot.lockedAvatar));
+          const exemptBtn = document.getElementById('exemptBtn');
+          exemptBtn.textContent = bot.exempt ? t('exempted') : t('exempt');
+          exemptBtn.classList.toggle('active', Boolean(bot.exempt));
+        } else {
+          overrideBar.style.display = 'none';
+        }
+      }
+
+      function renderSwatches() {
+        const row = document.getElementById('swatchRow');
+        row.innerHTML = '';
+        const bot = getSelectedBot();
+        const manual = bot ? (bot.manualThemeId || 'auto') : 'auto';
+
+        const autoBtn = document.createElement('button');
+        autoBtn.type = 'button';
+        autoBtn.className = 'swatch-auto' + (manual === 'auto' ? ' active' : '');
+        autoBtn.textContent = t('autoColor');
+        autoBtn.onclick = async () => {
+          if (!bot) return;
+          bot.manualThemeId = 'auto';
+          state.selectedThemeId = bot.assignedThemeId || 'default';
+          renderSwatches();
+          updateCardFilters();
+          applyTexts();
+          await setBotOverride(bot.key, { themeId: 'auto' });
+        };
+        row.appendChild(autoBtn);
+
+        for (const theme of state.themes) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'swatch-dot' + (state.selectedThemeId === theme.id && (manual === theme.id || !bot) ? ' active' : '');
+          btn.style.background = theme.swatchHex;
+          btn.title = state.lang === 'zh' ? theme.nameZh : theme.nameEn;
+          btn.onclick = async () => {
+            state.selectedThemeId = theme.id;
+            if (bot) {
+              bot.manualThemeId = theme.id;
+              bot.assignedThemeId = theme.id;
+              renderBots();
+              renderSwatches();
+              updateCardFilters();
+              applyTexts();
+              await setBotOverride(bot.key, { themeId: theme.id });
+            } else {
+              renderSwatches();
+              updateCardFilters();
+              applyTexts();
+            }
+          };
+          row.appendChild(btn);
+        }
+      }
+
+      function updateCardFilters() {
+        for (const [id, entry] of cardCanvases.entries()) {
+          entry.canvas.style.filter = getPreviewCssFilter(id, state.selectedThemeId);
+        }
       }
 
       function renderBots() {
@@ -604,33 +991,52 @@
           chip.className = 'bot-chip' + (bot.key === state.selectedBotKey ? ' active' : '');
           chip.onclick = () => {
             state.selectedBotKey = bot.key;
-            const matched = R.matchAgentAvatarId(bot.agent);
-            state.selectedAvatarId = matched;
+            state.selectedAvatarId = bot.mappedAvatarId || R.matchAgentAvatarId(bot.agent);
+            state.selectedThemeId = bot.manualThemeId && bot.manualThemeId !== 'auto'
+              ? bot.manualThemeId
+              : (bot.assignedThemeId || 'default');
             renderBots();
+            renderSwatches();
             renderGrid();
             applyTexts();
           };
 
+          const wrap = document.createElement('div');
+          wrap.className = 'bot-avatar-wrap';
           if (bot.avatarDataUrl) {
             const img = document.createElement('img');
             img.src = bot.avatarDataUrl;
             img.alt = bot.name;
-            chip.appendChild(img);
+            wrap.appendChild(img);
           } else {
             const fb = document.createElement('div');
             fb.className = 'bot-fallback';
             fb.textContent = (bot.name || bot.key).slice(0, 1).toUpperCase();
-            chip.appendChild(fb);
+            wrap.appendChild(fb);
           }
+          const dot = document.createElement('span');
+          dot.className = 'status-dot' + (bot.isWorking ? ' working' : '');
+          dot.title = bot.isWorking ? t('working') : t('idle');
+          wrap.appendChild(dot);
+          chip.appendChild(wrap);
 
           const meta = document.createElement('div');
           meta.className = 'bot-chip-meta';
           const nameEl = document.createElement('span');
           nameEl.className = 'bot-chip-name';
-          nameEl.textContent = bot.name;
+          nameEl.textContent = (bot.lockedAvatar ? '🔒 ' : '') + bot.name;
+
           const agentEl = document.createElement('span');
           agentEl.className = 'bot-chip-agent';
-          agentEl.textContent = bot.agent || 'orca';
+          const themeInfo = getThemeInfo(bot.assignedThemeId || 'default');
+          const cdot = document.createElement('span');
+          cdot.className = 'theme-tiny-dot';
+          cdot.style.background = themeInfo.swatchHex;
+          agentEl.appendChild(cdot);
+          const agentText = document.createElement('span');
+          agentText.textContent = bot.agent || 'orca';
+          agentEl.appendChild(agentText);
+
           meta.appendChild(nameEl);
           meta.appendChild(agentEl);
           chip.appendChild(meta);
@@ -643,7 +1049,7 @@
         grid.innerHTML = '';
         cardCanvases.clear();
         const bot = getSelectedBot();
-        const matchedId = bot ? R.matchAgentAvatarId(bot.agent) : null;
+        const matchedId = bot ? (bot.mappedAvatarId || R.matchAgentAvatarId(bot.agent)) : null;
         const cardPx = Math.max(44, Math.min(72, state.previewSize === 24 ? 46 : state.previewSize === 64 ? 68 : 56));
 
         for (const agent of R.AGENTS) {
@@ -669,6 +1075,7 @@
           cvs.height = 512;
           cvs.style.width = cardPx + 'px';
           cvs.style.height = cardPx + 'px';
+          cvs.style.filter = getPreviewCssFilter(agent.id, state.selectedThemeId);
           cardCanvases.set(agent.id, { canvas: cvs, ctx: cvs.getContext('2d') });
           card.appendChild(cvs);
 
@@ -691,6 +1098,55 @@
         }
       }
 
+      async function setAutoSyncPatch(patch) {
+        if (!window.orca || !window.orca.plugin) return;
+        try {
+          const res = await window.orca.plugin.request('avatars.setAutoSync', patch);
+          if (res?.autoSyncConfig) state.autoSyncConfig = res.autoSyncConfig;
+          if (Array.isArray(res?.states)) mergeLiveStates(res.states);
+          if (Array.isArray(res?.cachedMasters)) state.cachedMasters = res.cachedMasters;
+          renderBots();
+          renderSwatches();
+          applyTexts();
+          if (anyAutoOn()) {
+            prewarmMissingMasters().catch(() => {});
+          }
+        } catch (err) {
+          showToast(err && err.message ? err.message : String(err), 'error');
+        }
+      }
+
+      async function setBotOverride(botKey, override) {
+        if (!window.orca || !window.orca.plugin) return;
+        try {
+          const res = await window.orca.plugin.request('avatars.setBotOverride', { botKey, override });
+          if (res?.autoSyncConfig) state.autoSyncConfig = res.autoSyncConfig;
+          if (Array.isArray(res?.states)) mergeLiveStates(res.states);
+          renderBots();
+          renderSwatches();
+          applyTexts();
+        } catch (err) {
+          showToast(err && err.message ? err.message : String(err), 'error');
+        }
+      }
+
+      function mergeLiveStates(states) {
+        const byKey = new Map(states.map((s) => [s.botKey, s]));
+        for (const bot of state.bots) {
+          const s = byKey.get(bot.key);
+          if (!s) continue;
+          bot.isWorking = s.isWorking;
+          bot.agent = s.agent;
+          bot.mappedAvatarId = s.mappedAvatarId;
+          bot.assignedThemeId = s.assignedThemeId;
+          bot.lockedAvatar = s.lockedAvatar;
+          bot.exempt = s.exempt;
+          bot.manualThemeId = s.manualThemeId;
+          bot.effectiveMode = s.effectiveMode;
+          bot.slotIndex = s.slotIndex;
+        }
+      }
+
       function base64ToUint8Array(b64) {
         const bin = atob(b64);
         const out = new Uint8Array(bin.length);
@@ -707,7 +1163,7 @@
         return off.toDataURL('image/png');
       }
 
-      async function stageAllFrames(avatarId, sessionId) {
+      async function stageAllFrames(avatarId, sessionId, showProgress) {
         for (let i = 0; i < FRAME_COUNT; i++) {
           const pngBase64 = captureFrameDataUrl(avatarId, i / FRAME_COUNT);
           await window.orca.plugin.request('avatars.stageFrame', {
@@ -715,7 +1171,47 @@
             index: i,
             pngBase64
           });
-          document.getElementById('statusBadge').textContent = `${i + 1}/${FRAME_COUNT}`;
+          if (showProgress) {
+            document.getElementById('statusBadge').textContent = `${i + 1}/${FRAME_COUNT}`;
+          }
+        }
+      }
+
+      async function prewarmMissingMasters() {
+        if (state.prewarming || !window.orca || !window.orca.plugin) return;
+        const cachedSet = new Set(state.cachedMasters);
+        const allIds = R.AGENTS.map((a) => a.id);
+        // Prioritize active Bots' mapped avatars FIRST
+        const priorityIds = [];
+        for (const bot of state.bots) {
+          const id = bot.mappedAvatarId || R.matchAgentAvatarId(bot.agent);
+          if (id && !cachedSet.has(id) && !priorityIds.includes(id)) priorityIds.push(id);
+        }
+        const remaining = allIds.filter((id) => !cachedSet.has(id) && !priorityIds.includes(id));
+        const queue = priorityIds.concat(remaining);
+        if (queue.length === 0) return;
+
+        state.prewarming = true;
+        updateCachePill();
+        try {
+          for (const avatarId of queue) {
+            const sessionId = 'cache-' + avatarId + '-' + Date.now();
+            await stageAllFrames(avatarId, sessionId, false);
+            const res = await window.orca.plugin.request('avatars.cacheMaster', {
+              avatarId,
+              sessionId,
+              fps: EXPORT_FPS
+            });
+            if (Array.isArray(res?.cachedMasters)) {
+              state.cachedMasters = res.cachedMasters;
+              updateCachePill();
+            }
+          }
+        } catch {
+          // Non-fatal background prewarm
+        } finally {
+          state.prewarming = false;
+          updateCachePill();
         }
       }
 
@@ -728,15 +1224,35 @@
         applyTexts();
         try {
           let result;
-          if (state.mode === 'animated') {
-            showToast(t('encoding') + '…');
-            const sessionId = 'apply-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-            await stageAllFrames(state.selectedAvatarId, sessionId);
+          const isCached = state.cachedMasters.includes(state.selectedAvatarId);
+          if (state.mode === 'animated' && isCached) {
             showToast(t('uploading'));
             result = await window.orca.plugin.request('avatars.apply', {
               botId: bot.id,
               botKey: bot.key,
               avatarId: state.selectedAvatarId,
+              themeId: state.selectedThemeId,
+              mode: 'animated'
+            });
+          } else if (state.mode === 'static' && isCached) {
+            showToast(t('uploading'));
+            result = await window.orca.plugin.request('avatars.apply', {
+              botId: bot.id,
+              botKey: bot.key,
+              avatarId: state.selectedAvatarId,
+              themeId: state.selectedThemeId,
+              mode: 'static'
+            });
+          } else if (state.mode === 'animated') {
+            showToast(t('encoding') + '…');
+            const sessionId = 'apply-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+            await stageAllFrames(state.selectedAvatarId, sessionId, true);
+            showToast(t('uploading'));
+            result = await window.orca.plugin.request('avatars.apply', {
+              botId: bot.id,
+              botKey: bot.key,
+              avatarId: state.selectedAvatarId,
+              themeId: state.selectedThemeId,
               mode: 'animated',
               sessionId,
               fps: EXPORT_FPS
@@ -748,6 +1264,7 @@
               botId: bot.id,
               botKey: bot.key,
               avatarId: state.selectedAvatarId,
+              themeId: state.selectedThemeId,
               mode: 'static',
               pngBase64
             });
@@ -760,6 +1277,10 @@
             const kb = Math.round(result.sizeBytes / 1024);
             document.getElementById('statusBadge').textContent = `${kb} KB · ${result.frameCount}f`;
             showToast(`${t('applied')}: ${bot.name} (${kb} KB)`, 'ok');
+            if (!state.cachedMasters.includes(state.selectedAvatarId) && state.mode === 'animated') {
+              state.cachedMasters.push(state.selectedAvatarId);
+              updateCachePill();
+            }
             renderBots();
           }
         } catch (err) {
@@ -778,21 +1299,34 @@
         try {
           let bytes;
           let filename;
+          const themeSuffix = state.selectedThemeId && state.selectedThemeId !== 'default' ? `-${state.selectedThemeId}` : '';
           if (state.mode === 'animated') {
             showToast(t('encoding') + '…');
-            const sessionId = 'dl-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-            await stageAllFrames(state.selectedAvatarId, sessionId);
-            const res = await window.orca.plugin.request('avatars.exportApng', {
-              sessionId,
-              fps: EXPORT_FPS
-            });
+            const isCached = state.cachedMasters.includes(state.selectedAvatarId);
+            let res;
+            if (isCached) {
+              res = await window.orca.plugin.request('avatars.exportApng', {
+                avatarId: state.selectedAvatarId,
+                themeId: state.selectedThemeId,
+                fps: EXPORT_FPS
+              });
+            } else {
+              const sessionId = 'dl-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+              await stageAllFrames(state.selectedAvatarId, sessionId, true);
+              res = await window.orca.plugin.request('avatars.exportApng', {
+                sessionId,
+                avatarId: state.selectedAvatarId,
+                themeId: state.selectedThemeId,
+                fps: EXPORT_FPS
+              });
+            }
             bytes = base64ToUint8Array(res.apngBase64);
-            filename = `${agent.id}-animated.png`;
+            filename = `${agent.id}${themeSuffix}-animated.png`;
             document.getElementById('statusBadge').textContent = `${Math.round(res.sizeBytes / 1024)} KB · ${res.frameCount}f`;
           } else {
             const dataUrl = captureFrameDataUrl(state.selectedAvatarId, 0);
             bytes = base64ToUint8Array(dataUrl.split(',')[1]);
-            filename = `${agent.id}-static.png`;
+            filename = `${agent.id}${themeSuffix}-static.png`;
             document.getElementById('statusBadge').textContent = `${Math.round(bytes.length / 1024)} KB · 1f`;
           }
 
@@ -851,9 +1385,25 @@
         }
       }
 
+      async function handleSyncNow() {
+        if (!window.orca || !window.orca.plugin) return;
+        state.busy = true;
+        applyTexts();
+        try {
+          const res = await window.orca.plugin.request('avatars.syncNow', {});
+          showToast(`${t('synced')}: ${(res?.applied || []).length}`, 'ok');
+        } catch (err) {
+          showToast(err && err.message ? err.message : String(err), 'error');
+        } finally {
+          state.busy = false;
+          applyTexts();
+        }
+      }
+
       async function loadInit() {
         if (!window.orca || !window.orca.plugin) {
           renderBots();
+          renderSwatches();
           renderGrid();
           applyTexts();
           return;
@@ -865,10 +1415,26 @@
             state.mode = data.prefs.mode === 'static' ? 'static' : 'animated';
             state.previewSize = data.prefs.previewSize === 24 || data.prefs.previewSize === 64 ? data.prefs.previewSize : 32;
           }
+          if (Array.isArray(data?.colorThemes) && data.colorThemes.length > 0) {
+            state.themes = data.colorThemes;
+          }
+          if (Array.isArray(data?.cachedMasters)) {
+            state.cachedMasters = data.cachedMasters;
+          }
+          if (typeof data?.totalMasters === 'number') {
+            state.totalMasters = data.totalMasters;
+          }
+          if (data?.autoSyncConfig) {
+            state.autoSyncConfig = data.autoSyncConfig;
+          }
           state.bots = Array.isArray(data?.bots) ? data.bots : [];
           if (!state.selectedBotKey && state.bots.length > 0) {
-            state.selectedBotKey = state.bots[0].key;
-            state.selectedAvatarId = R.matchAgentAvatarId(state.bots[0].agent);
+            const first = state.bots[0];
+            state.selectedBotKey = first.key;
+            state.selectedAvatarId = first.mappedAvatarId || R.matchAgentAvatarId(first.agent);
+            state.selectedThemeId = first.manualThemeId && first.manualThemeId !== 'auto'
+              ? first.manualThemeId
+              : (first.assignedThemeId || 'default');
           } else if (state.selectedBotKey && !state.bots.some((b) => b.key === state.selectedBotKey)) {
             state.selectedBotKey = state.bots[0]?.key || null;
           }
@@ -876,13 +1442,19 @@
           showToast(err && err.message ? err.message : String(err), 'error');
         }
         renderBots();
+        renderSwatches();
         renderGrid();
         applyTexts();
+        // Progressively prewarm missing master APNGs in background
+        if (window.orca && window.orca.plugin && state.cachedMasters.length < state.totalMasters) {
+          prewarmMissingMasters().catch(() => {});
+        }
       }
 
       // Wire controls
       document.getElementById('langBtn').onclick = () => {
         state.lang = state.lang === 'zh' ? 'en' : 'zh';
+        renderSwatches();
         renderGrid();
         applyTexts();
         savePrefs();
@@ -891,6 +1463,40 @@
       document.getElementById('applyBtn').onclick = handleApply;
       document.getElementById('downloadBtn').onclick = handleDownload;
       document.getElementById('restoreBtn').onclick = handleRestore;
+      document.getElementById('syncNowBtn').onclick = handleSyncNow;
+
+      document.getElementById('toggleMotion').onclick = () => {
+        setAutoSyncPatch({ autoStateMotion: !state.autoSyncConfig.autoStateMotion });
+      };
+      document.getElementById('toggleModel').onclick = () => {
+        setAutoSyncPatch({ autoModelAvatar: !state.autoSyncConfig.autoModelAvatar });
+      };
+      document.getElementById('toggleVariant').onclick = () => {
+        setAutoSyncPatch({ autoVariantColors: !state.autoSyncConfig.autoVariantColors });
+      };
+
+      document.getElementById('lockAvatarBtn').onclick = () => {
+        const bot = getSelectedBot();
+        if (!bot) return;
+        const nextLocked = !bot.lockedAvatar;
+        bot.lockedAvatar = nextLocked;
+        renderBots();
+        applyTexts();
+        setBotOverride(bot.key, {
+          lockedAvatar: nextLocked,
+          avatarId: nextLocked ? state.selectedAvatarId : undefined
+        });
+      };
+
+      document.getElementById('exemptBtn').onclick = () => {
+        const bot = getSelectedBot();
+        if (!bot) return;
+        const nextExempt = !bot.exempt;
+        bot.exempt = nextExempt;
+        renderBots();
+        applyTexts();
+        setBotOverride(bot.key, { exempt: nextExempt });
+      };
 
       document.querySelectorAll('#modeToggle button').forEach((btn) => {
         btn.onclick = () => {
@@ -908,13 +1514,21 @@
         };
       });
 
-      // Theme sync with Orca
+      // Theme sync & live state push from worker
       if (window.orca && typeof window.orca.on === 'function') {
         window.orca.on('theme', (theme) => {
           if (theme && theme.colorScheme === 'light') {
             document.documentElement.classList.add('light');
           } else {
             document.documentElement.classList.remove('light');
+          }
+        });
+        window.orca.on('avatars.stateChanged', (payload) => {
+          if (payload?.autoSyncConfig) state.autoSyncConfig = payload.autoSyncConfig;
+          if (Array.isArray(payload?.states)) {
+            mergeLiveStates(payload.states);
+            renderBots();
+            applyTexts();
           }
         });
       }
@@ -931,6 +1545,7 @@
         requestAnimationFrame(tick);
       }
 
+      renderSwatches();
       renderGrid();
       applyTexts();
       loadInit();

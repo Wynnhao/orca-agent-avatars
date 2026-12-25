@@ -5,14 +5,18 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { OrcaWorkerApi } from 'orca/worker'
+import { ALL_AVATAR_IDS, mapAgentToAvatar } from './agent-map.ts'
 import { decodePngToRgba, encodeApng, encodeStaticPng, validateApng } from './apng-encoder.ts'
+import { COLOR_THEMES, type ColorThemeId, extractStaticPngFromApng, isValidThemeId, recolorIndexedPng } from './apng-recolor.ts'
+import { AutoSyncEngine, type PerBotOverride } from './auto-sync.ts'
+import { getMasterCacheRoot, hasMaster, isSafeAvatarId, listCachedMasters, readMaster, writeMaster } from './master-cache.ts'
 
 const execFileAsync = promisify(execFile)
 const req = createRequire(import.meta.url)
 
 const PREFS_KEY = 'agent-avatars:prefs'
 const BACKUP_INDEX_KEY = 'agent-avatars:backups'
-const MAX_STAGED_SESSIONS = 6
+const MAX_STAGED_SESSIONS = 12
 const STAGED_TTL_MS = 10 * 60 * 1000
 const FRAME_COUNT = 24
 const TARGET_MAX_BYTES = 620 * 1024
@@ -46,6 +50,15 @@ export type DiscoveredBotInfo = {
   paused: boolean
   hasBackup: boolean
   backup: BackupMeta | null
+  // v1.1.0 live enrichment
+  isWorking: boolean
+  mappedAvatarId: string
+  assignedThemeId: ColorThemeId
+  slotIndex: number
+  lockedAvatar: boolean
+  exempt: boolean
+  manualThemeId: ColorThemeId | 'auto'
+  effectiveMode: 'animated' | 'static'
 }
 
 export function getOrcaHome(): string {
@@ -97,21 +110,56 @@ export function isSafeBotKey(key: string): boolean {
   return /^[a-zA-Z0-9._-]+$/.test(key) && !key.includes('..')
 }
 
-async function callOrcaRuntime(method: string, params: Record<string, unknown>): Promise<unknown> {
-  const clientPath = resolveRuntimeClientPath()
-  const appSupportDir = getOrcaAppSupportDir()
+type RuntimeClientLike = { call(m: string, p: Record<string, unknown>): Promise<unknown> }
+let cachedRuntimeClient: RuntimeClientLike | null = null
+let cachedRuntimeClientDir: string | null = null
 
-  // Fast path: direct require when running inside Orca's Electron Node worker
+function getOrCreateRuntimeClient(appSupportDir: string): RuntimeClientLike | null {
+  if (cachedRuntimeClient && cachedRuntimeClientDir === appSupportDir) {
+    return cachedRuntimeClient
+  }
+  const clientPath = resolveRuntimeClientPath()
   try {
-    const mod = req(clientPath) as { RuntimeClient?: new (dir: string) => { call(m: string, p: Record<string, unknown>): Promise<unknown> } }
+    const mod = req(clientPath) as { RuntimeClient?: new (dir: string) => RuntimeClientLike }
     if (mod?.RuntimeClient) {
-      const client = new mod.RuntimeClient(appSupportDir)
-      return await client.call(method, params)
+      cachedRuntimeClient = new mod.RuntimeClient(appSupportDir)
+      cachedRuntimeClientDir = appSupportDir
+      return cachedRuntimeClient
     }
   } catch {
-    // Fall back to child process with ELECTRON_RUN_AS_NODE=1
+    // Fall back to child process when direct require isn't available (e.g. plain Node tests)
+  }
+  return null
+}
+
+function resetRuntimeClient(): void {
+  cachedRuntimeClient = null
+  cachedRuntimeClientDir = null
+}
+
+async function callOrcaRuntime(method: string, params: Record<string, unknown>): Promise<unknown> {
+  const appSupportDir = getOrcaAppSupportDir()
+
+  // Fast path: reuse persistent RuntimeClient inside Orca's Electron Node worker
+  const direct = getOrCreateRuntimeClient(appSupportDir)
+  if (direct) {
+    try {
+      return await direct.call(method, params)
+    } catch {
+      // Reset once and retry via fresh instance or child process fallback
+      resetRuntimeClient()
+      const retry = getOrCreateRuntimeClient(appSupportDir)
+      if (retry) {
+        try {
+          return await retry.call(method, params)
+        } catch {
+          resetRuntimeClient()
+        }
+      }
+    }
   }
 
+  const clientPath = resolveRuntimeClientPath()
   const electronBin = resolveElectronBin()
   const script = `
     const { RuntimeClient } = require(${JSON.stringify(clientPath)});
@@ -313,14 +361,11 @@ export async function discoverBots(
       const meta = JSON.parse(readFileSync(metaPath, 'utf8')) as Record<string, unknown>
       const id = typeof meta.id === 'string' && meta.id.trim() ? meta.id.trim() : null
       const live = id && liveById ? liveById.get(id) : undefined
-      // Match live Orca bot list when available so deleted bot folders stay hidden
       if (liveById && !live) continue
 
       let avatarDataUrl: string | null = null
-      let hasAvatarPng = false
       const avatarPngPath = join(dir, 'avatar.png')
       if (existsSync(avatarPngPath)) {
-        hasAvatarPng = true
         if (!opts.lightweight) {
           const bytes = readFileSync(avatarPngPath)
           avatarDataUrl = `data:image/png;base64,${bytes.toString('base64')}`
@@ -329,18 +374,27 @@ export async function discoverBots(
         }
       }
 
+      const agent = live?.agent || (typeof meta.agent === 'string' ? meta.agent : 'orca')
       const backup = readBackupMeta(entry.name, backupRoot)
       bots.push({
         key: entry.name,
         id,
         name: live?.name || (typeof meta.name === 'string' && meta.name.trim() ? meta.name.trim() : entry.name),
-        agent: live?.agent || (typeof meta.agent === 'string' ? meta.agent : 'orca'),
+        agent,
         avatar: live?.avatar ?? (typeof meta.avatar === 'string' ? meta.avatar : null),
         avatarDataUrl,
         online: liveById ? Boolean(live) && !live?.paused : true,
         paused: live?.paused ?? false,
         hasBackup: Boolean(backup && (backup.hasLatestPng || backup.hasOriginalPng || backup.previousAvatar)),
-        backup
+        backup,
+        isWorking: false,
+        mappedAvatarId: mapAgentToAvatar(agent),
+        assignedThemeId: 'default',
+        slotIndex: 0,
+        lockedAvatar: false,
+        exempt: false,
+        manualThemeId: 'auto',
+        effectiveMode: 'animated'
       })
     } catch {
       continue
@@ -405,8 +459,60 @@ const DEFAULT_PREFS: UserPrefs = {
   mode: 'animated'
 }
 
+let activeAutoSync: AutoSyncEngine | null = null
+
+export function deactivate() {
+  if (activeAutoSync) {
+    activeAutoSync.stop()
+    activeAutoSync = null
+  }
+  resetRuntimeClient()
+}
+
 export default function activate(orca: OrcaWorkerApi) {
-  orca.log('Agent Avatars worker activated')
+  orca.log('Agent Avatars v1.1.0 worker activated')
+
+  const autoSync = new AutoSyncEngine({
+    callRuntime: callOrcaRuntime,
+    storageGet: (key) => orca.storage.get(key),
+    storageSet: (key, val) => orca.storage.set(key, val),
+    postPanel: (event, payload) => {
+      try {
+        orca.panels.post('agent-avatars', event, payload)
+      } catch {
+        // Panel may not be open
+      }
+    },
+    updateStatusBar: (text, tone, tooltip) => {
+      try {
+        const call = (orca.host as { call?: (m: string, p: Record<string, unknown>) => Promise<unknown> } | undefined)?.call
+        if (typeof call === 'function') {
+          void call.call(orca.host, 'statusBar.update', {
+            id: 'open-avatars',
+            text,
+            tone,
+            tooltip
+          }).catch(() => {})
+        }
+      } catch {
+        // Ignore in headless tests without host.call
+      }
+    },
+    log: (msg) => orca.log(msg),
+    hasMaster: (id) => hasMaster(id),
+    readMaster: (id) => readMaster(id),
+    saveBackup: (botKey, botId, avatarId, mode) => {
+      saveBotBackup(botKey, botId, avatarId, mode)
+    }
+  })
+
+  activeAutoSync = autoSync
+  const autoSyncReady =
+    process.env.ORCA_AGENT_AVATARS_OFFLINE === '1'
+      ? Promise.resolve()
+      : autoSync.init().catch((err) => {
+          orca.log(`auto-sync init warning: ${err instanceof Error ? err.message : String(err)}`)
+        })
 
   async function readPrefs(): Promise<UserPrefs> {
     try {
@@ -421,12 +527,46 @@ export default function activate(orca: OrcaWorkerApi) {
     }
   }
 
+  function enrichBotsWithSync(bots: DiscoveredBotInfo[]): DiscoveredBotInfo[] {
+    const cfg = autoSync.getConfig()
+    return bots.map((b) => {
+      const snap = autoSync.getSnapshot(b.key)
+      const ov = cfg.perBot[b.key]
+      if (!snap) {
+        return {
+          ...b,
+          mappedAvatarId: mapAgentToAvatar(b.agent),
+          lockedAvatar: ov?.lockedAvatar === true,
+          exempt: ov?.exempt === true,
+          manualThemeId: ov?.themeId ?? 'auto'
+        }
+      }
+      return {
+        ...b,
+        isWorking: snap.isWorking,
+        mappedAvatarId: snap.mappedAvatarId,
+        assignedThemeId: snap.assignedThemeId,
+        slotIndex: snap.slotIndex,
+        lockedAvatar: snap.lockedAvatar,
+        exempt: snap.exempt,
+        manualThemeId: snap.manualThemeId,
+        effectiveMode: snap.effectiveMode
+      }
+    })
+  }
+
   orca.commands.register('panel.open', () => {
     return 'Agent Avatars panel is ready in the sidebar.'
   })
 
   orca.panels.handle('avatars.init', async () => {
-    const [bots, prefs] = await Promise.all([discoverBots({ lightweight: true }), readPrefs()])
+    await autoSyncReady
+    // Refresh live working snapshot when panel opens (read-only if auto-sync toggles are off)
+    if (process.env.ORCA_AGENT_AVATARS_OFFLINE !== '1') {
+      await autoSync.pollOnce({ readOnly: true }).catch(() => {})
+    }
+    const [rawBots, prefs] = await Promise.all([discoverBots({ lightweight: true }), readPrefs()])
+    const bots = enrichBotsWithSync(rawBots)
     const backups: Record<string, BackupMeta> = {}
     for (const bot of bots) {
       if (bot.backup) backups[bot.key] = bot.backup
@@ -436,7 +576,12 @@ export default function activate(orca: OrcaWorkerApi) {
       backups,
       prefs,
       frameCount: FRAME_COUNT,
-      maxBytes: TARGET_MAX_BYTES
+      maxBytes: TARGET_MAX_BYTES,
+      cachedMasters: listCachedMasters(),
+      totalMasters: ALL_AVATAR_IDS.length,
+      cacheRoot: getMasterCacheRoot(),
+      autoSyncConfig: autoSync.getConfig(),
+      colorThemes: COLOR_THEMES
     }
   })
 
@@ -450,6 +595,87 @@ export default function activate(orca: OrcaWorkerApi) {
     }
     await orca.storage.set(PREFS_KEY, next)
     return { ok: true, prefs: next }
+  })
+
+  orca.panels.handle('avatars.cacheStatus', async () => {
+    const cached = listCachedMasters()
+    return {
+      ok: true,
+      cachedMasters: cached,
+      count: cached.length,
+      total: ALL_AVATAR_IDS.length
+    }
+  })
+
+  orca.panels.handle('avatars.cacheMaster', async (input) => {
+    const raw = (input ?? {}) as { avatarId?: string; sessionId?: string; framesBase64?: string[]; fps?: number }
+    const avatarId = typeof raw.avatarId === 'string' ? raw.avatarId.trim() : ''
+    if (!isSafeAvatarId(avatarId)) throw new Error(`Invalid avatarId: ${avatarId}`)
+
+    let frames: string[] = []
+    if (Array.isArray(raw.framesBase64) && raw.framesBase64.length > 0) {
+      frames = raw.framesBase64
+    } else if (raw.sessionId && stagedSessions.has(raw.sessionId)) {
+      const session = stagedSessions.get(raw.sessionId)!
+      stagedSessions.delete(raw.sessionId)
+      frames = [...session.frames.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1])
+    }
+    if (frames.length === 0) throw new Error(`No frames provided for master cache '${avatarId}'`)
+
+    const fps = typeof raw.fps === 'number' && raw.fps >= 4 && raw.fps <= 60 ? raw.fps : 15
+    const encoded = buildApngFromBase64Frames(frames, fps)
+    writeMaster(avatarId, encoded.buffer)
+    const cached = listCachedMasters()
+    orca.log(`Cached master APNG '${avatarId}' (${Math.round(encoded.sizeBytes / 1024)} KB) [${cached.length}/${ALL_AVATAR_IDS.length}]`)
+    return {
+      ok: true,
+      avatarId,
+      sizeBytes: encoded.sizeBytes,
+      cachedMasters: cached,
+      count: cached.length,
+      total: ALL_AVATAR_IDS.length
+    }
+  })
+
+  orca.panels.handle('avatars.getAutoSync', async () => {
+    await autoSyncReady
+    return {
+      ok: true,
+      autoSyncConfig: autoSync.getConfig(),
+      states: autoSync.getAllSnapshots(),
+      cachedMasters: listCachedMasters(),
+      totalMasters: ALL_AVATAR_IDS.length
+    }
+  })
+
+  orca.panels.handle('avatars.setAutoSync', async (input) => {
+    await autoSyncReady
+    const patch = (input ?? {}) as Record<string, unknown>
+    const cfg = await autoSync.updateConfig(patch)
+    return {
+      ok: true,
+      autoSyncConfig: cfg,
+      states: autoSync.getAllSnapshots(),
+      cachedMasters: listCachedMasters()
+    }
+  })
+
+  orca.panels.handle('avatars.setBotOverride', async (input) => {
+    await autoSyncReady
+    const raw = (input ?? {}) as { botKey?: string; override?: Partial<PerBotOverride> }
+    const botKey = typeof raw.botKey === 'string' ? raw.botKey.trim() : ''
+    if (!isSafeBotKey(botKey)) throw new Error('Invalid botKey')
+    const cfg = await autoSync.updateBotOverride(botKey, raw.override ?? {})
+    return {
+      ok: true,
+      autoSyncConfig: cfg,
+      states: autoSync.getAllSnapshots()
+    }
+  })
+
+  orca.panels.handle('avatars.syncNow', async () => {
+    await autoSyncReady
+    return await autoSync.syncNow()
   })
 
   orca.panels.handle('avatars.stageFrame', async (input) => {
@@ -471,7 +697,9 @@ export default function activate(orca: OrcaWorkerApi) {
   })
 
   orca.panels.handle('avatars.exportApng', async (input) => {
-    const raw = (input ?? {}) as { sessionId?: string; framesBase64?: string[]; fps?: number }
+    const raw = (input ?? {}) as { sessionId?: string; framesBase64?: string[]; fps?: number; avatarId?: string; themeId?: string }
+    const themeId: ColorThemeId = isValidThemeId(raw.themeId) ? raw.themeId : 'default'
+    const avatarId = typeof raw.avatarId === 'string' ? raw.avatarId.trim() : 'unknown'
     let frames: string[] = []
     if (Array.isArray(raw.framesBase64) && raw.framesBase64.length > 0) {
       frames = raw.framesBase64
@@ -480,17 +708,32 @@ export default function activate(orca: OrcaWorkerApi) {
       stagedSessions.delete(raw.sessionId)
       frames = [...session.frames.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1])
     }
-    if (frames.length === 0) throw new Error('No frames provided for APNG export')
 
-    const fps = typeof raw.fps === 'number' && raw.fps >= 4 && raw.fps <= 60 ? raw.fps : 15
-    const encoded = buildApngFromBase64Frames(frames, fps)
+    let finalBuf: Buffer
+    let frameCount = FRAME_COUNT
+    let paletteSize = 0
+    let diffThreshold = 0
+
+    if (frames.length === 0 && isSafeAvatarId(avatarId) && hasMaster(avatarId)) {
+      const master = readMaster(avatarId)!
+      finalBuf = recolorIndexedPng(master, themeId, avatarId)
+    } else {
+      if (frames.length === 0) throw new Error('No frames provided for APNG export')
+      const fps = typeof raw.fps === 'number' && raw.fps >= 4 && raw.fps <= 60 ? raw.fps : 15
+      const encoded = buildApngFromBase64Frames(frames, fps)
+      finalBuf = themeId === 'default' ? encoded.buffer : recolorIndexedPng(encoded.buffer, themeId, avatarId)
+      frameCount = encoded.frameCount
+      paletteSize = encoded.paletteSize
+      diffThreshold = encoded.diffThreshold
+    }
+
     return {
       ok: true,
-      apngBase64: encoded.buffer.toString('base64'),
-      sizeBytes: encoded.sizeBytes,
-      frameCount: encoded.frameCount,
-      paletteSize: encoded.paletteSize,
-      diffThreshold: encoded.diffThreshold
+      apngBase64: finalBuf.toString('base64'),
+      sizeBytes: finalBuf.length,
+      frameCount,
+      paletteSize,
+      diffThreshold
     }
   })
 
@@ -500,6 +743,7 @@ export default function activate(orca: OrcaWorkerApi) {
       botKey?: string
       mode?: 'animated' | 'static'
       avatarId?: string
+      themeId?: string
       sessionId?: string
       framesBase64?: string[]
       pngBase64?: string
@@ -510,6 +754,7 @@ export default function activate(orca: OrcaWorkerApi) {
     const botId = typeof raw.botId === 'string' ? raw.botId.trim() : ''
     const avatarId = typeof raw.avatarId === 'string' ? raw.avatarId.trim() : 'unknown'
     const mode = raw.mode === 'static' ? 'static' : 'animated'
+    const themeId: ColorThemeId = isValidThemeId(raw.themeId) ? raw.themeId : 'default'
 
     if (!botId || !isSafeBotKey(botKey)) {
       throw new Error('Missing or invalid target bot')
@@ -520,7 +765,13 @@ export default function activate(orca: OrcaWorkerApi) {
     let paletteSize = 0
     let diffThreshold = 0
 
-    if (mode === 'animated') {
+    // Fast path: if master APNG is cached on disk, instant recolor (<2ms) + static extraction (<0.5ms)
+    const cachedMaster = isSafeAvatarId(avatarId) ? readMaster(avatarId) : null
+    if (cachedMaster && !raw.sessionId && !(Array.isArray(raw.framesBase64) && raw.framesBase64.length > 0)) {
+      const recolored = recolorIndexedPng(cachedMaster, themeId, avatarId)
+      finalPngBuf = mode === 'static' ? extractStaticPngFromApng(recolored) : recolored
+      frameCount = mode === 'static' ? 1 : FRAME_COUNT
+    } else if (mode === 'animated') {
       let frames: string[] = []
       if (Array.isArray(raw.framesBase64) && raw.framesBase64.length > 0) {
         frames = raw.framesBase64
@@ -532,7 +783,15 @@ export default function activate(orca: OrcaWorkerApi) {
       if (frames.length === 0) throw new Error('No animation frames provided')
       const fps = typeof raw.fps === 'number' && raw.fps >= 4 && raw.fps <= 60 ? raw.fps : 15
       const encoded = buildApngFromBase64Frames(frames, fps)
-      finalPngBuf = encoded.buffer
+      // opportunistically cache the un-recolored master
+      if (isSafeAvatarId(avatarId) && !hasMaster(avatarId)) {
+        try {
+          writeMaster(avatarId, encoded.buffer)
+        } catch {
+          // ignore cache write warning
+        }
+      }
+      finalPngBuf = themeId === 'default' ? encoded.buffer : recolorIndexedPng(encoded.buffer, themeId, avatarId)
       frameCount = encoded.frameCount
       paletteSize = encoded.paletteSize
       diffThreshold = encoded.diffThreshold
@@ -550,13 +809,15 @@ export default function activate(orca: OrcaWorkerApi) {
     // 2. Upload via Orca runtime RPC
     const base64Payload = finalPngBuf.toString('base64')
     await callOrcaRuntime('bots.avatar.upload', { botId, png: base64Payload })
-    orca.log(`Applied ${mode} avatar '${avatarId}' to bot '${botKey}' (${Math.round(finalPngBuf.length / 1024)} KB, ${frameCount} frames)`)
+    await autoSync.recordManualApply(botKey, avatarId, themeId, mode)
+    orca.log(`Applied ${mode} avatar '${avatarId}' (${themeId}) to bot '${botKey}' (${Math.round(finalPngBuf.length / 1024)} KB, ${frameCount} frames)`)
 
     return {
       ok: true,
       botKey,
       botId,
       avatarId,
+      themeId,
       mode,
       sizeBytes: finalPngBuf.length,
       frameCount,
