@@ -154,6 +154,8 @@ test('worker activate registers all required panel RPC handlers and persists pre
   for (const rpc of [
     'avatars.init',
     'avatars.savePreference',
+    'avatars.log',
+    'avatars.stageChunk',
     'avatars.cacheStatus',
     'avatars.cacheMaster',
     'avatars.getAutoSync',
@@ -167,6 +169,43 @@ test('worker activate registers all required panel RPC handlers and persists pre
   ]) {
     assert.equal(handlers.has(rpc), true, `Missing handler: ${rpc}`)
   }
+
+  // Test stageChunk rejects oversized chunk (>44 KiB)
+  await assert.rejects(
+    async () => {
+      await handlers.get('avatars.stageChunk')!(
+        { uploadId: 'too-big', chunkIndex: 0, totalChunks: 1, data: 'A'.repeat(45 * 1024) },
+        {}
+      )
+    },
+    /Chunk too large/
+  )
+
+  // Test stageChunk -> exportApng with packed binary frames
+  const pngABuf = encodeStaticPng(makeSyntheticFrame(32, 32, 0), 32, 32)
+  const pngBBuf = encodeStaticPng(makeSyntheticFrame(32, 32, 6), 32, 32)
+  const packed = Buffer.alloc(4 + 4 + pngABuf.length + 4 + pngBBuf.length)
+  packed.writeUInt32BE(2, 0)
+  packed.writeUInt32BE(pngABuf.length, 4)
+  pngABuf.copy(packed, 8)
+  packed.writeUInt32BE(pngBBuf.length, 8 + pngABuf.length)
+  pngBBuf.copy(packed, 12 + pngABuf.length)
+  const b64 = packed.toString('base64')
+  const chunkSize = 1000
+  const totalChunks = Math.ceil(b64.length / chunkSize)
+  for (let i = 0; i < totalChunks; i++) {
+    await handlers.get('avatars.stageChunk')!(
+      { uploadId: 'u1', chunkIndex: i, totalChunks, data: b64.slice(i * chunkSize, (i + 1) * chunkSize) },
+      {}
+    )
+  }
+  const chunkExported = (await handlers.get('avatars.exportApng')!(
+    { uploadId: 'u1', avatarId: 'gemini', themeId: 'emerald', fps: 12 },
+    {}
+  )) as { ok: boolean; apngBase64: string; frameCount: number }
+  assert.equal(chunkExported.ok, true)
+  assert.equal(chunkExported.frameCount, 2)
+  assert.equal(validateApng(Buffer.from(chunkExported.apngBase64, 'base64')).valid, true)
 
   const prefRes = (await handlers.get('avatars.savePreference')!(
     { lang: 'en', previewSize: 64, mode: 'static' },

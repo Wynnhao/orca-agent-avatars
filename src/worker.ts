@@ -17,6 +17,8 @@ const req = createRequire(import.meta.url)
 const PREFS_KEY = 'agent-avatars:prefs'
 const BACKUP_INDEX_KEY = 'agent-avatars:backups'
 const MAX_STAGED_SESSIONS = 12
+const MAX_STAGED_UPLOADS = 12
+const MAX_CHUNK_CHARS = 44 * 1024 // strict cap well below Orca's 65536-byte plugin.request limit
 const STAGED_TTL_MS = 10 * 60 * 1000
 const FRAME_COUNT = 24
 const TARGET_MAX_BYTES = 620 * 1024
@@ -317,9 +319,8 @@ export function readBackupPngBase64(
   return readFileSync(target).toString('base64')
 }
 
-export function buildThumbnailDataUrl(pngPath: string, size = 48): string | null {
+export function buildThumbnailDataUrlFromBuffer(bytes: Buffer, size = 48): string | null {
   try {
-    const bytes = readFileSync(pngPath)
     const decoded = decodePngToRgba(bytes)
     const out = new Uint8Array(size * size * 4)
     for (let y = 0; y < size; y++) {
@@ -336,6 +337,14 @@ export function buildThumbnailDataUrl(pngPath: string, size = 48): string | null
     }
     const thumbPng = encodeStaticPng(out, size, size)
     return `data:image/png;base64,${thumbPng.toString('base64')}`
+  } catch {
+    return null
+  }
+}
+
+export function buildThumbnailDataUrl(pngPath: string, size = 48): string | null {
+  try {
+    return buildThumbnailDataUrlFromBuffer(readFileSync(pngPath), size)
   } catch {
     return null
   }
@@ -410,6 +419,82 @@ type StagedSession = {
 }
 
 const stagedSessions = new Map<string, StagedSession>()
+
+type StagedUpload = {
+  chunks: Map<number, string>
+  totalChunks: number
+  createdAt: number
+}
+
+const stagedUploads = new Map<string, StagedUpload>()
+
+function pruneStagedUploads() {
+  const now = Date.now()
+  for (const [id, u] of stagedUploads.entries()) {
+    if (now - u.createdAt > STAGED_TTL_MS) stagedUploads.delete(id)
+  }
+  while (stagedUploads.size > MAX_STAGED_UPLOADS) {
+    const oldestKey = stagedUploads.keys().next().value
+    if (!oldestKey) break
+    stagedUploads.delete(oldestKey)
+  }
+}
+
+export function consumeStagedUpload(uploadId: string): Buffer {
+  const upload = stagedUploads.get(uploadId)
+  if (!upload) throw new Error(`Missing staged upload: ${uploadId}`)
+  const parts: string[] = []
+  for (let i = 0; i < upload.totalChunks; i++) {
+    const chunk = upload.chunks.get(i)
+    if (chunk === undefined) {
+      throw new Error(`Incomplete staged upload '${uploadId}': missing chunk ${i}/${upload.totalChunks}`)
+    }
+    parts.push(chunk)
+  }
+  stagedUploads.delete(uploadId)
+  return Buffer.from(parts.join(''), 'base64')
+}
+
+export function unpackFramesFromBuffer(buf: Buffer): Buffer[] {
+  if (buf.length < 4) throw new Error('Packed frame buffer too short')
+  const count = buf.readUInt32BE(0)
+  if (count === 0 || count > 60) throw new Error(`Invalid packed frame count: ${count}`)
+  const frames: Buffer[] = []
+  let offset = 4
+  for (let i = 0; i < count; i++) {
+    if (offset + 4 > buf.length) throw new Error(`Truncated frame length at frame ${i}`)
+    const len = buf.readUInt32BE(offset)
+    offset += 4
+    if (offset + len > buf.length) throw new Error(`Truncated frame data at frame ${i}`)
+    frames.push(buf.subarray(offset, offset + len))
+    offset += len
+  }
+  return frames
+}
+
+function buildApngFromPngBuffers(pngBuffers: Buffer[], fps: number) {
+  const rgbaFrames: Uint8Array[] = []
+  let width = 512
+  let height = 512
+  for (const buf of pngBuffers) {
+    const decoded = decodePngToRgba(buf)
+    width = decoded.width
+    height = decoded.height
+    rgbaFrames.push(decoded.rgba)
+  }
+  const encoded = encodeApng(rgbaFrames, {
+    width,
+    height,
+    fps,
+    targetMaxBytes: TARGET_MAX_BYTES,
+    maxColors: 255
+  })
+  const validation = validateApng(encoded.buffer)
+  if (!validation.valid) {
+    throw new Error(`Encoded APNG failed validation: ${validation.errors.join('; ')}`)
+  }
+  return { ...encoded, validation }
+}
 
 function pruneStagedSessions() {
   const now = Date.now()
@@ -597,6 +682,42 @@ export default function activate(orca: OrcaWorkerApi) {
     return { ok: true, prefs: next }
   })
 
+  orca.panels.handle('avatars.log', async (input) => {
+    const raw = (input ?? {}) as { level?: string; message?: string }
+    const level = raw.level === 'error' ? 'ERROR' : raw.level === 'warn' ? 'WARN' : 'INFO'
+    const message = typeof raw.message === 'string' ? raw.message.slice(0, 500) : ''
+    if (message) orca.log(`[panel:${level}] ${message}`)
+    return { ok: true }
+  })
+
+  orca.panels.handle('avatars.stageChunk', async (input) => {
+    const raw = (input ?? {}) as { uploadId?: string; chunkIndex?: number; totalChunks?: number; data?: string }
+    const uploadId = typeof raw.uploadId === 'string' && raw.uploadId.trim() ? raw.uploadId.trim() : ''
+    const chunkIndex = typeof raw.chunkIndex === 'number' && Number.isInteger(raw.chunkIndex) ? raw.chunkIndex : -1
+    const totalChunks = typeof raw.totalChunks === 'number' && Number.isInteger(raw.totalChunks) ? raw.totalChunks : 0
+    const data = typeof raw.data === 'string' ? raw.data : ''
+
+    if (!uploadId || totalChunks < 1 || totalChunks > 128 || chunkIndex < 0 || chunkIndex >= totalChunks) {
+      throw new Error('Invalid stageChunk metadata')
+    }
+    if (data.length > MAX_CHUNK_CHARS) {
+      throw new Error(`Chunk too large: ${data.length} chars (max ${MAX_CHUNK_CHARS})`)
+    }
+    pruneStagedUploads()
+    let upload = stagedUploads.get(uploadId)
+    if (!upload) {
+      upload = { chunks: new Map(), totalChunks, createdAt: Date.now() }
+      stagedUploads.set(uploadId, upload)
+    }
+    upload.chunks.set(chunkIndex, data)
+    return {
+      ok: true,
+      receivedCount: upload.chunks.size,
+      totalChunks: upload.totalChunks,
+      complete: upload.chunks.size === upload.totalChunks
+    }
+  })
+
   orca.panels.handle('avatars.cacheStatus', async () => {
     const cached = listCachedMasters()
     return {
@@ -608,29 +729,37 @@ export default function activate(orca: OrcaWorkerApi) {
   })
 
   orca.panels.handle('avatars.cacheMaster', async (input) => {
-    const raw = (input ?? {}) as { avatarId?: string; sessionId?: string; framesBase64?: string[]; fps?: number }
+    const raw = (input ?? {}) as { avatarId?: string; apngUploadId?: string; uploadId?: string; sessionId?: string; framesBase64?: string[]; fps?: number }
     const avatarId = typeof raw.avatarId === 'string' ? raw.avatarId.trim() : ''
     if (!isSafeAvatarId(avatarId)) throw new Error(`Invalid avatarId: ${avatarId}`)
 
-    let frames: string[] = []
-    if (Array.isArray(raw.framesBase64) && raw.framesBase64.length > 0) {
-      frames = raw.framesBase64
-    } else if (raw.sessionId && stagedSessions.has(raw.sessionId)) {
-      const session = stagedSessions.get(raw.sessionId)!
-      stagedSessions.delete(raw.sessionId)
-      frames = [...session.frames.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1])
-    }
-    if (frames.length === 0) throw new Error(`No frames provided for master cache '${avatarId}'`)
-
     const fps = typeof raw.fps === 'number' && raw.fps >= 4 && raw.fps <= 60 ? raw.fps : 15
-    const encoded = buildApngFromBase64Frames(frames, fps)
-    writeMaster(avatarId, encoded.buffer)
+    let finalBuf: Buffer
+    if (raw.apngUploadId) {
+      finalBuf = consumeStagedUpload(raw.apngUploadId)
+    } else if (raw.uploadId) {
+      const packed = consumeStagedUpload(raw.uploadId)
+      const pngBuffers = unpackFramesFromBuffer(packed)
+      finalBuf = buildApngFromPngBuffers(pngBuffers, fps).buffer
+    } else {
+      let frames: string[] = []
+      if (Array.isArray(raw.framesBase64) && raw.framesBase64.length > 0) {
+        frames = raw.framesBase64
+      } else if (raw.sessionId && stagedSessions.has(raw.sessionId)) {
+        const session = stagedSessions.get(raw.sessionId)!
+        stagedSessions.delete(raw.sessionId)
+        frames = [...session.frames.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1])
+      }
+      if (frames.length === 0) throw new Error(`No frames provided for master cache '${avatarId}'`)
+      finalBuf = buildApngFromBase64Frames(frames, fps).buffer
+    }
+    writeMaster(avatarId, finalBuf)
     const cached = listCachedMasters()
-    orca.log(`Cached master APNG '${avatarId}' (${Math.round(encoded.sizeBytes / 1024)} KB) [${cached.length}/${ALL_AVATAR_IDS.length}]`)
+    orca.log(`Cached master APNG '${avatarId}' (${Math.round(finalBuf.length / 1024)} KB) [${cached.length}/${ALL_AVATAR_IDS.length}]`)
     return {
       ok: true,
       avatarId,
-      sizeBytes: encoded.sizeBytes,
+      sizeBytes: finalBuf.length,
       cachedMasters: cached,
       count: cached.length,
       total: ALL_AVATAR_IDS.length
@@ -652,11 +781,19 @@ export default function activate(orca: OrcaWorkerApi) {
     await autoSyncReady
     const patch = (input ?? {}) as Record<string, unknown>
     const cfg = await autoSync.updateConfig(patch)
+    const cached = listCachedMasters()
+    const cachedSet = new Set(cached)
+    const states = autoSync.getAllSnapshots()
+    const missingForActive = [...new Set(states.map((s) => s.desiredAvatarId).filter((id) => !cachedSet.has(id)))]
+    orca.log(
+      `auto-sync config updated: motion=${cfg.autoStateMotion} model=${cfg.autoModelAvatar} variant=${cfg.autoVariantColors} (cached=${cached.length}/${ALL_AVATAR_IDS.length}, missingForActive=${missingForActive.join(',') || 'none'})`
+    )
     return {
       ok: true,
       autoSyncConfig: cfg,
-      states: autoSync.getAllSnapshots(),
-      cachedMasters: listCachedMasters()
+      states,
+      cachedMasters: cached,
+      missingForActive
     }
   })
 
@@ -697,7 +834,7 @@ export default function activate(orca: OrcaWorkerApi) {
   })
 
   orca.panels.handle('avatars.exportApng', async (input) => {
-    const raw = (input ?? {}) as { sessionId?: string; framesBase64?: string[]; fps?: number; avatarId?: string; themeId?: string }
+    const raw = (input ?? {}) as { uploadId?: string; sessionId?: string; framesBase64?: string[]; fps?: number; avatarId?: string; themeId?: string }
     const themeId: ColorThemeId = isValidThemeId(raw.themeId) ? raw.themeId : 'default'
     const avatarId = typeof raw.avatarId === 'string' ? raw.avatarId.trim() : 'unknown'
     let frames: string[] = []
@@ -714,7 +851,15 @@ export default function activate(orca: OrcaWorkerApi) {
     let paletteSize = 0
     let diffThreshold = 0
 
-    if (frames.length === 0 && isSafeAvatarId(avatarId) && hasMaster(avatarId)) {
+    if (raw.uploadId) {
+      const fps = typeof raw.fps === 'number' && raw.fps >= 4 && raw.fps <= 60 ? raw.fps : 15
+      const packed = consumeStagedUpload(raw.uploadId)
+      const encoded = buildApngFromPngBuffers(unpackFramesFromBuffer(packed), fps)
+      finalBuf = themeId === 'default' ? encoded.buffer : recolorIndexedPng(encoded.buffer, themeId, avatarId)
+      frameCount = encoded.frameCount
+      paletteSize = encoded.paletteSize
+      diffThreshold = encoded.diffThreshold
+    } else if (frames.length === 0 && isSafeAvatarId(avatarId) && hasMaster(avatarId)) {
       const master = readMaster(avatarId)!
       finalBuf = recolorIndexedPng(master, themeId, avatarId)
     } else {
@@ -744,6 +889,8 @@ export default function activate(orca: OrcaWorkerApi) {
       mode?: 'animated' | 'static'
       avatarId?: string
       themeId?: string
+      apngUploadId?: string
+      uploadId?: string
       sessionId?: string
       framesBase64?: string[]
       pngBase64?: string
@@ -767,22 +914,42 @@ export default function activate(orca: OrcaWorkerApi) {
 
     // Fast path: if master APNG is cached on disk, instant recolor (<2ms) + static extraction (<0.5ms)
     const cachedMaster = isSafeAvatarId(avatarId) ? readMaster(avatarId) : null
-    if (cachedMaster && !raw.sessionId && !(Array.isArray(raw.framesBase64) && raw.framesBase64.length > 0)) {
+    if (cachedMaster && !raw.apngUploadId && !raw.uploadId && !raw.sessionId && !(Array.isArray(raw.framesBase64) && raw.framesBase64.length > 0)) {
       const recolored = recolorIndexedPng(cachedMaster, themeId, avatarId)
       finalPngBuf = mode === 'static' ? extractStaticPngFromApng(recolored) : recolored
       frameCount = mode === 'static' ? 1 : FRAME_COUNT
-    } else if (mode === 'animated') {
-      let frames: string[] = []
-      if (Array.isArray(raw.framesBase64) && raw.framesBase64.length > 0) {
-        frames = raw.framesBase64
-      } else if (raw.sessionId && stagedSessions.has(raw.sessionId)) {
-        const session = stagedSessions.get(raw.sessionId)!
-        stagedSessions.delete(raw.sessionId)
-        frames = [...session.frames.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1])
+    } else if (raw.apngUploadId) {
+      const apngBuf = consumeStagedUpload(raw.apngUploadId)
+      const check = validateApng(apngBuf)
+      if (!check.valid) throw new Error(`Invalid APNG upload: ${check.errors.join('; ')}`)
+      if (isSafeAvatarId(avatarId) && !hasMaster(avatarId)) {
+        try {
+          writeMaster(avatarId, apngBuf)
+        } catch {
+          // ignore cache write warning
+        }
       }
-      if (frames.length === 0) throw new Error('No animation frames provided')
+      const recolored = themeId === 'default' ? apngBuf : recolorIndexedPng(apngBuf, themeId, avatarId)
+      finalPngBuf = mode === 'static' ? extractStaticPngFromApng(recolored) : recolored
+      frameCount = mode === 'static' ? 1 : check.frameCount
+    } else if (mode === 'animated') {
       const fps = typeof raw.fps === 'number' && raw.fps >= 4 && raw.fps <= 60 ? raw.fps : 15
-      const encoded = buildApngFromBase64Frames(frames, fps)
+      let encoded
+      if (raw.uploadId) {
+        const packed = consumeStagedUpload(raw.uploadId)
+        encoded = buildApngFromPngBuffers(unpackFramesFromBuffer(packed), fps)
+      } else {
+        let frames: string[] = []
+        if (Array.isArray(raw.framesBase64) && raw.framesBase64.length > 0) {
+          frames = raw.framesBase64
+        } else if (raw.sessionId && stagedSessions.has(raw.sessionId)) {
+          const session = stagedSessions.get(raw.sessionId)!
+          stagedSessions.delete(raw.sessionId)
+          frames = [...session.frames.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1])
+        }
+        if (frames.length === 0) throw new Error('No animation frames provided')
+        encoded = buildApngFromBase64Frames(frames, fps)
+      }
       // opportunistically cache the un-recolored master
       if (isSafeAvatarId(avatarId) && !hasMaster(avatarId)) {
         try {
@@ -795,9 +962,15 @@ export default function activate(orca: OrcaWorkerApi) {
       frameCount = encoded.frameCount
       paletteSize = encoded.paletteSize
       diffThreshold = encoded.diffThreshold
+    } else if (raw.uploadId) {
+      finalPngBuf = consumeStagedUpload(raw.uploadId)
     } else {
       if (!raw.pngBase64) throw new Error('Missing static PNG payload')
       finalPngBuf = Buffer.from(stripDataUrl(raw.pngBase64), 'base64')
+    }
+
+    if (finalPngBuf.length > TARGET_MAX_BYTES) {
+      orca.log(`Warning: avatar payload ${Math.round(finalPngBuf.length / 1024)} KB exceeds target ${Math.round(TARGET_MAX_BYTES / 1024)} KB`)
     }
 
     // 1. Always back up the previous avatar before uploading
@@ -812,6 +985,9 @@ export default function activate(orca: OrcaWorkerApi) {
     await autoSync.recordManualApply(botKey, avatarId, themeId, mode)
     orca.log(`Applied ${mode} avatar '${avatarId}' (${themeId}) to bot '${botKey}' (${Math.round(finalPngBuf.length / 1024)} KB, ${frameCount} frames)`)
 
+    // Return a tiny 48x48 thumbnail instead of the full 800KB APNG base64 to keep IPC responses small & fast
+    const thumbUrl = buildThumbnailDataUrlFromBuffer(finalPngBuf, 48)
+
     return {
       ok: true,
       botKey,
@@ -824,7 +1000,7 @@ export default function activate(orca: OrcaWorkerApi) {
       paletteSize,
       diffThreshold,
       backup,
-      avatarDataUrl: `data:image/png;base64,${base64Payload}`
+      avatarDataUrl: thumbUrl
     }
   })
 
@@ -851,12 +1027,13 @@ export default function activate(orca: OrcaWorkerApi) {
     await callOrcaRuntime('bots.avatar.upload', { botId, png: pngBase64 })
     orca.log(`Restored ${which} backup avatar for bot '${botKey}'`)
 
+    const thumbUrl = buildThumbnailDataUrlFromBuffer(Buffer.from(pngBase64, 'base64'), 48)
     return {
       ok: true,
       botKey,
       botId,
       which,
-      avatarDataUrl: `data:image/png;base64,${pngBase64}`
+      avatarDataUrl: thumbUrl
     }
   })
 }

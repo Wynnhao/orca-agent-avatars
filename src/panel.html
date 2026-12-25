@@ -660,6 +660,7 @@
   </footer>
 
   <script src="avatar-renderers.js"></script>
+  <script src="apng-browser.js"></script>
   <script>
     (function () {
       'use strict';
@@ -668,6 +669,7 @@
       const FRAME_COUNT = 24;
       const LOOP_SECONDS = 1.6;
       const EXPORT_FPS = 15;
+      const CHUNK_CHARS = 40000; // ~39 KiB strict cap, well under Orca's 65536-byte plugin.request limit
 
       const DEFAULT_THEMES = [
         { id: 'default', nameEn: 'Original', nameZh: '原版色', swatchHex: '#64748B', targetHue: null },
@@ -1109,10 +1111,19 @@
           renderSwatches();
           applyTexts();
           if (anyAutoOn()) {
-            prewarmMissingMasters().catch(() => {});
+            const missing = Array.isArray(res?.missingForActive) ? res.missingForActive : [];
+            if (missing.length > 0) {
+              showToast(
+                (state.lang === 'zh' ? '正在缓存活跃 Bot 母版: ' : 'Caching active Bot masters: ') + missing.join(', '),
+                ''
+              );
+            }
+            prewarmMissingMasters({ triggerSyncAfterEach: true }).catch((err) => {
+              reportPanelError('prewarm', err);
+            });
           }
         } catch (err) {
-          showToast(err && err.message ? err.message : String(err), 'error');
+          reportPanelError('setAutoSync', err);
         }
       }
 
@@ -1147,11 +1158,36 @@
         }
       }
 
+      function sleep(ms) {
+        return new Promise((r) => setTimeout(r, ms));
+      }
+
+      function reportPanelError(scope, err) {
+        const msg = err && err.message ? err.message : String(err);
+        showToast(`${scope}: ${msg}`, 'error');
+        document.getElementById('statusBadge').textContent = 'ERR';
+        if (window.orca && window.orca.plugin) {
+          window.orca.plugin.request('avatars.log', {
+            level: 'error',
+            message: `${scope}: ${msg}`
+          }).catch(() => {});
+        }
+      }
+
       function base64ToUint8Array(b64) {
         const bin = atob(b64);
         const out = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
         return out;
+      }
+
+      function uint8ArrayToBase64(bytes) {
+        const STEP = 0x8000;
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += STEP) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + STEP));
+        }
+        return btoa(binary);
       }
 
       function captureFrameDataUrl(avatarId, normT) {
@@ -1163,22 +1199,96 @@
         return off.toDataURL('image/png');
       }
 
-      async function stageAllFrames(avatarId, sessionId, showProgress) {
+      function packFramesBinary(avatarId) {
+        const buffers = [];
+        let totalBytes = 4;
         for (let i = 0; i < FRAME_COUNT; i++) {
-          const pngBase64 = captureFrameDataUrl(avatarId, i / FRAME_COUNT);
-          await window.orca.plugin.request('avatars.stageFrame', {
-            sessionId,
-            index: i,
-            pngBase64
-          });
-          if (showProgress) {
-            document.getElementById('statusBadge').textContent = `${i + 1}/${FRAME_COUNT}`;
-          }
+          const dataUrl = captureFrameDataUrl(avatarId, i / FRAME_COUNT);
+          const pngBytes = base64ToUint8Array(dataUrl.split(',')[1]);
+          buffers.push(pngBytes);
+          totalBytes += 4 + pngBytes.length;
         }
+        const packed = new Uint8Array(totalBytes);
+        const view = new DataView(packed.buffer);
+        view.setUint32(0, buffers.length, false);
+        let offset = 4;
+        for (const buf of buffers) {
+          view.setUint32(offset, buf.length, false);
+          offset += 4;
+          packed.set(buf, offset);
+          offset += buf.length;
+        }
+        return packed;
       }
 
-      async function prewarmMissingMasters() {
+      async function uploadChunkedBase64(base64, prefix, opts) {
+        const uploadId = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const totalChunks = Math.max(1, Math.ceil(base64.length / CHUNK_CHARS));
+        const showProgress = Boolean(opts && opts.showProgress);
+        const chunkDelayMs = (opts && opts.chunkDelayMs) || 0;
+
+        for (let i = 0; i < totalChunks; i++) {
+          const data = base64.slice(i * CHUNK_CHARS, (i + 1) * CHUNK_CHARS);
+          let attempts = 0;
+          while (true) {
+            try {
+              await window.orca.plugin.request('avatars.stageChunk', {
+                uploadId,
+                chunkIndex: i,
+                totalChunks,
+                data
+              });
+              break;
+            } catch (err) {
+              const msg = err && err.message ? err.message : String(err);
+              if (attempts < 2 && /rate|too many/i.test(msg)) {
+                attempts++;
+                await sleep(1600);
+                continue;
+              }
+              throw err;
+            }
+          }
+          if (showProgress) {
+            document.getElementById('statusBadge').textContent = `${i + 1}/${totalChunks}`;
+          }
+          if (chunkDelayMs > 0 && i + 1 < totalChunks) {
+            await sleep(chunkDelayMs);
+          }
+        }
+        return uploadId;
+      }
+
+      async function uploadPackedFrames(avatarId, prefix, opts) {
+        const packed = packFramesBinary(avatarId);
+        const b64 = uint8ArrayToBase64(packed);
+        return await uploadChunkedBase64(b64, prefix, opts);
+      }
+
+      async function uploadEncodedApng(avatarId, prefix, opts) {
+        const off = uploadEncodedApng._cvs || (uploadEncodedApng._cvs = document.createElement('canvas'));
+        off.width = 512;
+        off.height = 512;
+        const octx = off.getContext('2d', { willReadFrequently: true });
+        const rgbaFrames = [];
+        for (let i = 0; i < FRAME_COUNT; i++) {
+          R.renderAvatar(octx, avatarId, i / FRAME_COUNT);
+          rgbaFrames.push(new Uint8Array(octx.getImageData(0, 0, 512, 512).data.buffer));
+        }
+        const encoded = await window.AgentApngBrowser.encodeApngBrowser(rgbaFrames, {
+          width: 512,
+          height: 512,
+          fps: EXPORT_FPS,
+          targetMaxBytes: 620 * 1024,
+          maxColors: 255
+        });
+        const b64 = uint8ArrayToBase64(encoded.bytes);
+        return await uploadChunkedBase64(b64, prefix, opts);
+      }
+
+      async function prewarmMissingMasters(opts) {
         if (state.prewarming || !window.orca || !window.orca.plugin) return;
+        const triggerSyncAfterEach = Boolean(opts && opts.triggerSyncAfterEach);
         const cachedSet = new Set(state.cachedMasters);
         const allIds = R.AGENTS.map((a) => a.id);
         // Prioritize active Bots' mapped avatars FIRST
@@ -1193,25 +1303,57 @@
 
         state.prewarming = true;
         updateCachePill();
+        let failedCount = 0;
         try {
-          for (const avatarId of queue) {
-            const sessionId = 'cache-' + avatarId + '-' + Date.now();
-            await stageAllFrames(avatarId, sessionId, false);
-            const res = await window.orca.plugin.request('avatars.cacheMaster', {
-              avatarId,
-              sessionId,
-              fps: EXPORT_FPS
-            });
-            if (Array.isArray(res?.cachedMasters)) {
-              state.cachedMasters = res.cachedMasters;
-              updateCachePill();
+          for (let q = 0; q < queue.length; q++) {
+            const avatarId = queue[q];
+            const isPriority = priorityIds.includes(avatarId);
+            try {
+              const apngUploadId = await uploadEncodedApng(avatarId, `cache-${avatarId}`, {
+                showProgress: false,
+                chunkDelayMs: isPriority ? 15 : 65
+              });
+              const res = await window.orca.plugin.request('avatars.cacheMaster', {
+                avatarId,
+                apngUploadId,
+                fps: EXPORT_FPS
+              });
+              if (Array.isArray(res?.cachedMasters)) {
+                state.cachedMasters = res.cachedMasters;
+                updateCachePill();
+              }
+              if ((triggerSyncAfterEach || anyAutoOn()) && isPriority) {
+                const syncRes = await window.orca.plugin.request('avatars.syncNow', {});
+                if (syncRes && Array.isArray(syncRes.applied) && syncRes.applied.length > 0) {
+                  showToast(`${t('synced')}: ${syncRes.applied.length}`, 'ok');
+                  await refreshBotsLightweight();
+                }
+              }
+            } catch (err) {
+              failedCount++;
+              reportPanelError(`cache:${avatarId}`, err);
+              if (failedCount >= 3) break;
             }
+            // Small pause between background avatars to stay well under Orca's 200 msg/10s limit
+            if (q + 1 < queue.length) await sleep(isPriority ? 100 : 300);
           }
-        } catch {
-          // Non-fatal background prewarm
         } finally {
           state.prewarming = false;
           updateCachePill();
+        }
+      }
+
+      async function refreshBotsLightweight() {
+        if (!window.orca || !window.orca.plugin) return;
+        try {
+          const data = await window.orca.plugin.request('avatars.init', {});
+          if (Array.isArray(data?.bots)) {
+            state.bots = data.bots;
+            renderBots();
+            applyTexts();
+          }
+        } catch {
+          // ignore
         }
       }
 
@@ -1245,8 +1387,7 @@
             });
           } else if (state.mode === 'animated') {
             showToast(t('encoding') + '…');
-            const sessionId = 'apply-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-            await stageAllFrames(state.selectedAvatarId, sessionId, true);
+            const apngUploadId = await uploadEncodedApng(state.selectedAvatarId, 'apply', { showProgress: true });
             showToast(t('uploading'));
             result = await window.orca.plugin.request('avatars.apply', {
               botId: bot.id,
@@ -1254,24 +1395,25 @@
               avatarId: state.selectedAvatarId,
               themeId: state.selectedThemeId,
               mode: 'animated',
-              sessionId,
+              apngUploadId,
               fps: EXPORT_FPS
             });
           } else {
             showToast(t('uploading'));
-            const pngBase64 = captureFrameDataUrl(state.selectedAvatarId, 0);
+            const dataUrl = captureFrameDataUrl(state.selectedAvatarId, 0);
+            const uploadId = await uploadChunkedBase64(dataUrl.split(',')[1], 'static', { showProgress: true });
             result = await window.orca.plugin.request('avatars.apply', {
               botId: bot.id,
               botKey: bot.key,
               avatarId: state.selectedAvatarId,
               themeId: state.selectedThemeId,
               mode: 'static',
-              pngBase64
+              uploadId
             });
           }
 
           if (result && result.ok) {
-            bot.avatarDataUrl = result.avatarDataUrl;
+            if (result.avatarDataUrl) bot.avatarDataUrl = result.avatarDataUrl;
             bot.hasBackup = true;
             bot.backup = result.backup;
             const kb = Math.round(result.sizeBytes / 1024);
@@ -1284,7 +1426,7 @@
             renderBots();
           }
         } catch (err) {
-          showToast(err && err.message ? err.message : String(err), 'error');
+          reportPanelError('apply', err);
         } finally {
           state.busy = false;
           applyTexts();
@@ -1311,10 +1453,9 @@
                 fps: EXPORT_FPS
               });
             } else {
-              const sessionId = 'dl-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-              await stageAllFrames(state.selectedAvatarId, sessionId, true);
+              const uploadId = await uploadPackedFrames(state.selectedAvatarId, 'dl', { showProgress: true });
               res = await window.orca.plugin.request('avatars.exportApng', {
-                sessionId,
+                uploadId,
                 avatarId: state.selectedAvatarId,
                 themeId: state.selectedThemeId,
                 fps: EXPORT_FPS
@@ -1352,7 +1493,7 @@
             showToast(`${t('exported')}: ${filename}`, 'ok');
           }
         } catch (err) {
-          showToast(err && err.message ? err.message : String(err), 'error');
+          reportPanelError('export', err);
         } finally {
           state.busy = false;
           applyTexts();
@@ -1529,6 +1670,9 @@
             mergeLiveStates(payload.states);
             renderBots();
             applyTexts();
+          }
+          if (Array.isArray(payload?.applied) && payload.applied.length > 0) {
+            refreshBotsLightweight();
           }
         });
       }
