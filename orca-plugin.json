@@ -1,0 +1,71 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "agent-avatars",
+  "name": "Agent Avatars",
+  "version": "1.0.0",
+  "description": "15 seamless-loop animated APNG & static PNG avatars for mainstream AI agents (Claude Code, Codex, Kimi, Gemini, DeepSeek, Grok, Cursor, MiniMax, Trae, Copilot, Qwen, ZCode, Qoder, CodeBuddy, Orca) with one-click Bot apply, automatic backup/restore, and bilingual EN/ZH UI.",
+  "license": "MIT",
+  "author": {
+    "name": "Wynnhao",
+    "url": "https://github.com/Wynnhao"
+  },
+  "repository": "https://github.com/Wynnhao/orca-agent-avatars",
+  "homepage": "https://github.com/Wynnhao/orca-agent-avatars#readme",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Showcase of 15 seamless-loop animated AI agent avatars for Orca Bots"
+  },
+  "screenshots": [
+    {
+      "path": "assets/screenshot-dark.png",
+      "alt": "Agent Avatars dark theme panel showing local Orca Bot selector, 15 live animated agent avatars, size switcher, and one-click apply bar",
+      "caption": "Dark theme: 15 live animated AI agent avatars, 24/32/64px size preview, and one-click apply",
+      "theme": "dark"
+    },
+    {
+      "path": "assets/screenshot-light.png",
+      "alt": "Agent Avatars light theme panel adapted to Orca light mode",
+      "caption": "Light theme: native Orca theme adaptation with bilingual EN/ZH toggle",
+      "theme": "light"
+    }
+  ],
+  "engines": {
+    "orca": ">=1.4.274"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    }
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "panel.open",
+        "title": "Open Agent Avatars"
+      }
+    ],
+    "panels": [
+      {
+        "id": "agent-avatars",
+        "title": "Agent Avatars",
+        "icon": "bot",
+        "entry": "src/panel.html"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "open-avatars",
+        "text": "Agent Avatars",
+        "icon": "bot",
+        "tooltip": "Open Agent Avatars to preview and apply 15 animated AI agent avatars",
+        "tone": "neutral",
+        "command": "panel.open"
+      }
+    ]
+  }
+}

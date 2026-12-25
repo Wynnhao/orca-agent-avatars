@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Avatars</title>
+  <style>
+    :root {
+      --bg: var(--orca-background, #0d1117);
+      --surface: var(--orca-surface, #161b22);
+      --surface-elevated: #1c222b;
+      --border: var(--orca-border, rgba(255, 255, 255, 0.1));
+      --text: var(--orca-foreground, #e6edf3);
+      --muted: var(--orca-muted-foreground, #8b949e);
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.18);
+      --success: #10b981;
+      --danger: #ef4444;
+      --card-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+      --radius: 12px;
+    }
+
+    html.light {
+      --bg: var(--orca-background, #f6f8fa);
+      --surface: var(--orca-surface, #ffffff);
+      --surface-elevated: #f0f3f7;
+      --border: var(--orca-border, rgba(15, 23, 42, 0.12));
+      --text: var(--orca-foreground, #0f172a);
+      --muted: var(--orca-muted-foreground, #475569);
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+      --card-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      font-size: 12px;
+      line-height: 1.4;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 12px 12px 10px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .brand-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: #0d1117;
+      border: 1px solid var(--border);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .brand-sub {
+      font-size: 10px;
+      color: var(--muted);
+      margin-left: 4px;
+    }
+
+    .icon-btn {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+    .icon-btn:hover { border-color: var(--accent); }
+    .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .bot-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      scrollbar-width: thin;
+    }
+    .bot-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px 5px 5px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s;
+      max-width: 170px;
+    }
+    .bot-chip:hover { border-color: var(--accent); }
+    .bot-chip.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .bot-chip img, .bot-chip .bot-fallback {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+    .bot-chip-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      text-align: left;
+    }
+    .bot-chip-name {
+      font-weight: 600;
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bot-chip-agent {
+      font-size: 9px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .segmented {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--surface-elevated);
+    }
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .segmented button.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .actions-mini {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    main {
+      padding: 12px;
+      flex: 1;
+      padding-bottom: 102px;
+    }
+    .section-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 300px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 560px) {
+      .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    }
+
+    .card {
+      position: relative;
+      min-width: 0;
+      overflow: hidden;
+      border-radius: var(--radius);
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 6px 7px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(59, 130, 246, 0.55);
+      box-shadow: var(--card-shadow);
+    }
+    .card.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    }
+    .card canvas {
+      border-radius: 10px;
+      display: block;
+      transition: width 0.15s ease, height 0.15s ease;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+    .card-name {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+    }
+    .match-badge {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      background: var(--success);
+      color: #042f2e;
+      font-size: 8.5px;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+
+    footer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 25;
+      backdrop-filter: blur(8px);
+    }
+    .footer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .selected-preview {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .selected-preview canvas {
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+      flex-shrink: 0;
+    }
+    .selected-info {
+      min-width: 0;
+    }
+    .selected-title {
+      font-weight: 700;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .selected-sub {
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .cta-row {
+      display: flex;
+      gap: 8px;
+    }
+    .btn {
+      flex: 1;
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      transition: all 0.15s;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-secondary {
+      background: var(--surface-elevated);
+      color: var(--text);
+      flex: 0.72;
+    }
+    .btn-secondary:hover { border-color: var(--accent); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .toast {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-12px);
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: var(--card-shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 50;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast.error { border-color: var(--danger); color: var(--danger); }
+    .toast.ok { border-color: var(--success); }
+
+    .empty-bots {
+      font-size: 11px;
+      color: var(--muted);
+      padding: 6px 2px;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <header>
+    <div class="title-row">
+      <div class="brand">
+        <canvas id="brandCanvas" class="brand-dot" width="512" height="512"></canvas>
+        <h1 id="titleText">Agent Avatars</h1>
+        <span class="brand-sub" id="subtitleText">15 seamless</span>
+      </div>
+      <div class="actions-mini">
+        <button class="icon-btn" id="langBtn" type="button">EN</button>
+        <button class="icon-btn" id="refreshBtn" type="button">↻</button>
+      </div>
+    </div>
+
+    <div id="botBar" class="bot-bar"></div>
+
+    <div class="controls-row">
+      <div class="segmented" id="modeToggle">
+        <button type="button" data-mode="animated" class="active" id="modeAnimBtn">动态 APNG</button>
+        <button type="button" data-mode="static" id="modeStaticBtn">静态 PNG</button>
+      </div>
+      <div class="segmented" id="sizeToggle">
+        <button type="button" data-size="24">24px</button>
+        <button type="button" data-size="32" class="active">32px</button>
+        <button type="button" data-size="64">64px</button>
+      </div>
+      <button class="icon-btn" id="restoreBtn" type="button" disabled>还原备份</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="section-label">
+      <span id="galleryLabel">选择头像（点击实时预览）</span>
+      <span id="selectedBotHint"></span>
+    </div>
+    <div id="grid" class="grid"></div>
+  </main>
+
+  <footer>
+    <div class="footer-top">
+      <div class="selected-preview">
+        <canvas id="footerPreview" width="512" height="512" style="width:32px;height:32px;"></canvas>
+        <div class="selected-info">
+          <div class="selected-title" id="selectedName">Claude Code</div>
+          <div class="selected-sub" id="selectedMeta">512×512 · 24f APNG</div>
+        </div>
+      </div>
+      <div id="statusBadge" class="selected-sub"></div>
+    </div>
+    <div class="cta-row">
+      <button class="btn btn-secondary" id="downloadBtn" type="button">导出文件</button>
+      <button class="btn btn-primary" id="applyBtn" type="button">一键应用到 Bot</button>
+    </div>
+  </footer>
+
+  <script src="avatar-renderers.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const R = window.AgentAvatarRenderers;
+      const FRAME_COUNT = 24;
+      const LOOP_SECONDS = 1.6;
+      const EXPORT_FPS = 15;
+
+      const I18N = {
+        zh: {
+          title: 'Agent Avatars',
+          subtitle: '15 款无缝动态',
+          anim: '动态 APNG',
+          stat: '静态 PNG',
+          restore: '还原备份',
+          gallery: '选择头像（60fps 实时预览）',
+          apply: '一键应用到 Bot',
+          download: '导出文件',
+          match: '匹配',
+          noBots: '未检测到本地 Orca Bot，仍可预览并导出 PNG/APNG。',
+          encoding: '正在渲染并编码 APNG',
+          uploading: '正在写入 Orca Bot…',
+          applied: '已应用',
+          restored: '已还原备份',
+          exported: '已导出',
+          selectBotFirst: '请先选择目标 Bot',
+          noBackup: '该 Bot 暂无备份',
+          metaAnim: '512×512 · 24 帧无缝 APNG',
+          metaStatic: '512×512 · 高清静态 PNG',
+          targetPrefix: '目标：',
+          langSwitch: 'EN',
+          refresh: '刷新'
+        },
+        en: {
+          title: 'Agent Avatars',
+          subtitle: '15 seamless',
+          anim: 'Animated APNG',
+          stat: 'Static PNG',
+          restore: 'Restore',
+          gallery: 'Choose Avatar (60fps Live)',
+          apply: 'Apply to Bot',
+          download: 'Export',
+          match: 'MATCH',
+          noBots: 'No local Orca Bots found. You can still preview and export.',
+          encoding: 'Encoding APNG frames',
+          uploading: 'Uploading to Orca Bot…',
+          applied: 'Applied',
+          restored: 'Restored backup',
+          exported: 'Exported',
+          selectBotFirst: 'Select a target Bot first',
+          noBackup: 'No backup for this Bot',
+          metaAnim: '512×512 · 24f seamless APNG',
+          metaStatic: '512×512 · Crisp static PNG',
+          targetPrefix: 'Target: ',
+          langSwitch: '中文',
+          refresh: 'Refresh'
+        }
+      };
+
+      const state = {
+        lang: 'zh',
+        mode: 'animated',
+        previewSize: 32,
+        bots: [],
+        selectedBotKey: null,
+        selectedAvatarId: 'claude',
+        busy: false
+      };
+
+      const cardCanvases = new Map();
+      const brandCanvas = document.getElementById('brandCanvas');
+      const brandCtx = brandCanvas.getContext('2d');
+      const footerCanvas = document.getElementById('footerPreview');
+      const footerCtx = footerCanvas.getContext('2d');
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+
+      function t(key) {
+        return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+      }
+
+      function showToast(msg, kind) {
+        clearTimeout(toastTimer);
+        toastEl.textContent = msg;
+        toastEl.className = 'toast show' + (kind ? ' ' + kind : '');
+        toastTimer = setTimeout(() => {
+          toastEl.className = 'toast';
+        }, 3200);
+      }
+
+      function getSelectedBot() {
+        return state.bots.find((b) => b.key === state.selectedBotKey) || null;
+      }
+
+      function getAgentInfo(id) {
+        return R.AGENTS.find((a) => a.id === id) || R.AGENTS[0];
+      }
+
+      function applyTexts() {
+        document.getElementById('titleText').textContent = t('title');
+        document.getElementById('subtitleText').textContent = t('subtitle');
+        document.getElementById('modeAnimBtn').textContent = t('anim');
+        document.getElementById('modeStaticBtn').textContent = t('stat');
+        document.getElementById('restoreBtn').textContent = t('restore');
+        document.getElementById('galleryLabel').textContent = t('gallery');
+        document.getElementById('applyBtn').textContent = t('apply');
+        document.getElementById('downloadBtn').textContent = t('download');
+        document.getElementById('langBtn').textContent = t('langSwitch');
+        document.getElementById('refreshBtn').title = t('refresh');
+
+        const bot = getSelectedBot();
+        document.getElementById('selectedBotHint').textContent = bot ? t('targetPrefix') + bot.name : '';
+        const agent = getAgentInfo(state.selectedAvatarId);
+        document.getElementById('selectedName').textContent = state.lang === 'zh' ? agent.zhName : agent.name;
+        document.getElementById('selectedMeta').textContent = state.mode === 'animated' ? t('metaAnim') : t('metaStatic');
+
+        document.querySelectorAll('#modeToggle button').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.mode === state.mode);
+        });
+        document.querySelectorAll('#sizeToggle button').forEach((btn) => {
+          btn.classList.toggle('active', Number(btn.dataset.size) === state.previewSize);
+        });
+
+        const restoreBtn = document.getElementById('restoreBtn');
+        restoreBtn.disabled = state.busy || !bot || !bot.hasBackup;
+
+        const applyBtn = document.getElementById('applyBtn');
+        applyBtn.disabled = state.busy || !bot;
+
+        const dlBtn = document.getElementById('downloadBtn');
+        dlBtn.disabled = state.busy;
+
+        footerCanvas.style.width = state.previewSize + 'px';
+        footerCanvas.style.height = state.previewSize + 'px';
+      }
+
+      function renderBots() {
+        const bar = document.getElementById('botBar');
+        bar.innerHTML = '';
+        if (!state.bots.length) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-bots';
+          empty.textContent = t('noBots');
+          bar.appendChild(empty);
+          return;
+        }
+        for (const bot of state.bots) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'bot-chip' + (bot.key === state.selectedBotKey ? ' active' : '');
+          chip.onclick = () => {
+            state.selectedBotKey = bot.key;
+            const matched = R.matchAgentAvatarId(bot.agent);
+            state.selectedAvatarId = matched;
+            renderBots();
+            renderGrid();
+            applyTexts();
+          };
+
+          if (bot.avatarDataUrl) {
+            const img = document.createElement('img');
+            img.src = bot.avatarDataUrl;
+            img.alt = bot.name;
+            chip.appendChild(img);
+          } else {
+            const fb = document.createElement('div');
+            fb.className = 'bot-fallback';
+            fb.textContent = (bot.name || bot.key).slice(0, 1).toUpperCase();
+            chip.appendChild(fb);
+          }
+
+          const meta = document.createElement('div');
+          meta.className = 'bot-chip-meta';
+          const nameEl = document.createElement('span');
+          nameEl.className = 'bot-chip-name';
+          nameEl.textContent = bot.name;
+          const agentEl = document.createElement('span');
+          agentEl.className = 'bot-chip-agent';
+          agentEl.textContent = bot.agent || 'orca';
+          meta.appendChild(nameEl);
+          meta.appendChild(agentEl);
+          chip.appendChild(meta);
+          bar.appendChild(chip);
+        }
+      }
+
+      function renderGrid() {
+        const grid = document.getElementById('grid');
+        grid.innerHTML = '';
+        cardCanvases.clear();
+        const bot = getSelectedBot();
+        const matchedId = bot ? R.matchAgentAvatarId(bot.agent) : null;
+        const cardPx = Math.max(44, Math.min(72, state.previewSize === 24 ? 46 : state.previewSize === 64 ? 68 : 56));
+
+        for (const agent of R.AGENTS) {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'card' + (agent.id === state.selectedAvatarId ? ' selected' : '');
+          card.onclick = () => {
+            state.selectedAvatarId = agent.id;
+            document.querySelectorAll('.card').forEach((c) => c.classList.remove('selected'));
+            card.classList.add('selected');
+            applyTexts();
+          };
+
+          if (matchedId && matchedId === agent.id) {
+            const badge = document.createElement('span');
+            badge.className = 'match-badge';
+            badge.textContent = t('match');
+            card.appendChild(badge);
+          }
+
+          const cvs = document.createElement('canvas');
+          cvs.width = 512;
+          cvs.height = 512;
+          cvs.style.width = cardPx + 'px';
+          cvs.style.height = cardPx + 'px';
+          cardCanvases.set(agent.id, { canvas: cvs, ctx: cvs.getContext('2d') });
+          card.appendChild(cvs);
+
+          const label = document.createElement('div');
+          label.className = 'card-name';
+          label.textContent = state.lang === 'zh' ? agent.zhName : agent.name;
+          card.appendChild(label);
+
+          grid.appendChild(card);
+        }
+      }
+
+      function savePrefs() {
+        if (window.orca && window.orca.plugin) {
+          window.orca.plugin.request('avatars.savePreference', {
+            lang: state.lang,
+            previewSize: state.previewSize,
+            mode: state.mode
+          }).catch(() => {});
+        }
+      }
+
+      function base64ToUint8Array(b64) {
+        const bin = atob(b64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+
+      function captureFrameDataUrl(avatarId, normT) {
+        const off = captureFrameDataUrl._cvs || (captureFrameDataUrl._cvs = document.createElement('canvas'));
+        off.width = 512;
+        off.height = 512;
+        const octx = off.getContext('2d');
+        R.renderAvatar(octx, avatarId, normT);
+        return off.toDataURL('image/png');
+      }
+
+      async function stageAllFrames(avatarId, sessionId) {
+        for (let i = 0; i < FRAME_COUNT; i++) {
+          const pngBase64 = captureFrameDataUrl(avatarId, i / FRAME_COUNT);
+          await window.orca.plugin.request('avatars.stageFrame', {
+            sessionId,
+            index: i,
+            pngBase64
+          });
+          document.getElementById('statusBadge').textContent = `${i + 1}/${FRAME_COUNT}`;
+        }
+      }
+
+      async function handleApply() {
+        const bot = getSelectedBot();
+        if (!bot) return showToast(t('selectBotFirst'), 'error');
+        if (!window.orca || !window.orca.plugin) return;
+
+        state.busy = true;
+        applyTexts();
+        try {
+          let result;
+          if (state.mode === 'animated') {
+            showToast(t('encoding') + '…');
+            const sessionId = 'apply-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+            await stageAllFrames(state.selectedAvatarId, sessionId);
+            showToast(t('uploading'));
+            result = await window.orca.plugin.request('avatars.apply', {
+              botId: bot.id,
+              botKey: bot.key,
+              avatarId: state.selectedAvatarId,
+              mode: 'animated',
+              sessionId,
+              fps: EXPORT_FPS
+            });
+          } else {
+            showToast(t('uploading'));
+            const pngBase64 = captureFrameDataUrl(state.selectedAvatarId, 0);
+            result = await window.orca.plugin.request('avatars.apply', {
+              botId: bot.id,
+              botKey: bot.key,
+              avatarId: state.selectedAvatarId,
+              mode: 'static',
+              pngBase64
+            });
+          }
+
+          if (result && result.ok) {
+            bot.avatarDataUrl = result.avatarDataUrl;
+            bot.hasBackup = true;
+            bot.backup = result.backup;
+            const kb = Math.round(result.sizeBytes / 1024);
+            document.getElementById('statusBadge').textContent = `${kb} KB · ${result.frameCount}f`;
+            showToast(`${t('applied')}: ${bot.name} (${kb} KB)`, 'ok');
+            renderBots();
+          }
+        } catch (err) {
+          showToast(err && err.message ? err.message : String(err), 'error');
+        } finally {
+          state.busy = false;
+          applyTexts();
+        }
+      }
+
+      async function handleDownload() {
+        if (!window.orca || !window.orca.plugin) return;
+        state.busy = true;
+        applyTexts();
+        const agent = getAgentInfo(state.selectedAvatarId);
+        try {
+          let bytes;
+          let filename;
+          if (state.mode === 'animated') {
+            showToast(t('encoding') + '…');
+            const sessionId = 'dl-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+            await stageAllFrames(state.selectedAvatarId, sessionId);
+            const res = await window.orca.plugin.request('avatars.exportApng', {
+              sessionId,
+              fps: EXPORT_FPS
+            });
+            bytes = base64ToUint8Array(res.apngBase64);
+            filename = `${agent.id}-animated.png`;
+            document.getElementById('statusBadge').textContent = `${Math.round(res.sizeBytes / 1024)} KB · ${res.frameCount}f`;
+          } else {
+            const dataUrl = captureFrameDataUrl(state.selectedAvatarId, 0);
+            bytes = base64ToUint8Array(dataUrl.split(',')[1]);
+            filename = `${agent.id}-static.png`;
+            document.getElementById('statusBadge').textContent = `${Math.round(bytes.length / 1024)} KB · 1f`;
+          }
+
+          if (window.orca.files && typeof window.orca.files.saveAs === 'function') {
+            const saved = await window.orca.files.saveAs({
+              suggestedName: filename,
+              mimeType: 'image/png',
+              data: bytes
+            });
+            if (saved && saved.status === 'saved') {
+              showToast(`${t('exported')}: ${filename}`, 'ok');
+            }
+          } else {
+            const blob = new Blob([bytes], { type: 'image/png' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast(`${t('exported')}: ${filename}`, 'ok');
+          }
+        } catch (err) {
+          showToast(err && err.message ? err.message : String(err), 'error');
+        } finally {
+          state.busy = false;
+          applyTexts();
+        }
+      }
+
+      async function handleRestore() {
+        const bot = getSelectedBot();
+        if (!bot || !bot.hasBackup) return showToast(t('noBackup'), 'error');
+        state.busy = true;
+        applyTexts();
+        try {
+          const res = await window.orca.plugin.request('avatars.restore', {
+            botId: bot.id,
+            botKey: bot.key,
+            which: 'latest'
+          });
+          if (res && res.ok) {
+            bot.avatarDataUrl = res.avatarDataUrl;
+            showToast(`${t('restored')}: ${bot.name}`, 'ok');
+            renderBots();
+          } else if (res && res.message) {
+            showToast(res.message, 'error');
+          }
+        } catch (err) {
+          showToast(err && err.message ? err.message : String(err), 'error');
+        } finally {
+          state.busy = false;
+          applyTexts();
+        }
+      }
+
+      async function loadInit() {
+        if (!window.orca || !window.orca.plugin) {
+          renderBots();
+          renderGrid();
+          applyTexts();
+          return;
+        }
+        try {
+          const data = await window.orca.plugin.request('avatars.init', {});
+          if (data?.prefs) {
+            state.lang = data.prefs.lang === 'en' ? 'en' : 'zh';
+            state.mode = data.prefs.mode === 'static' ? 'static' : 'animated';
+            state.previewSize = data.prefs.previewSize === 24 || data.prefs.previewSize === 64 ? data.prefs.previewSize : 32;
+          }
+          state.bots = Array.isArray(data?.bots) ? data.bots : [];
+          if (!state.selectedBotKey && state.bots.length > 0) {
+            state.selectedBotKey = state.bots[0].key;
+            state.selectedAvatarId = R.matchAgentAvatarId(state.bots[0].agent);
+          } else if (state.selectedBotKey && !state.bots.some((b) => b.key === state.selectedBotKey)) {
+            state.selectedBotKey = state.bots[0]?.key || null;
+          }
+        } catch (err) {
+          showToast(err && err.message ? err.message : String(err), 'error');
+        }
+        renderBots();
+        renderGrid();
+        applyTexts();
+      }
+
+      // Wire controls
+      document.getElementById('langBtn').onclick = () => {
+        state.lang = state.lang === 'zh' ? 'en' : 'zh';
+        renderGrid();
+        applyTexts();
+        savePrefs();
+      };
+      document.getElementById('refreshBtn').onclick = loadInit;
+      document.getElementById('applyBtn').onclick = handleApply;
+      document.getElementById('downloadBtn').onclick = handleDownload;
+      document.getElementById('restoreBtn').onclick = handleRestore;
+
+      document.querySelectorAll('#modeToggle button').forEach((btn) => {
+        btn.onclick = () => {
+          state.mode = btn.dataset.mode === 'static' ? 'static' : 'animated';
+          applyTexts();
+          savePrefs();
+        };
+      });
+      document.querySelectorAll('#sizeToggle button').forEach((btn) => {
+        btn.onclick = () => {
+          state.previewSize = Number(btn.dataset.size) || 32;
+          renderGrid();
+          applyTexts();
+          savePrefs();
+        };
+      });
+
+      // Theme sync with Orca
+      if (window.orca && typeof window.orca.on === 'function') {
+        window.orca.on('theme', (theme) => {
+          if (theme && theme.colorScheme === 'light') {
+            document.documentElement.classList.add('light');
+          } else {
+            document.documentElement.classList.remove('light');
+          }
+        });
+      }
+
+      // 60fps seamless animation loop
+      const startTime = performance.now();
+      function tick(now) {
+        const normT = state.mode === 'animated' ? ((now - startTime) / (LOOP_SECONDS * 1000)) % 1 : 0;
+        R.renderAvatar(brandCtx, 'orca', normT);
+        for (const [id, entry] of cardCanvases.entries()) {
+          R.renderAvatar(entry.ctx, id, normT);
+        }
+        R.renderAvatar(footerCtx, state.selectedAvatarId, normT);
+        requestAnimationFrame(tick);
+      }
+
+      renderGrid();
+      applyTexts();
+      loadInit();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
