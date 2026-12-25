@@ -1,18 +1,30 @@
 # Agent Avatars for Orca
 
-**15 seamless-loop animated APNG & static PNG avatars for mainstream AI agents** — now with **v1.1.0 Smart Auto-Sync**: automatic working/idle motion switching, base-model avatar adaptation, and distinct 8-color variants for multiple Bots sharing the same base agent.
+**15 seamless-loop animated APNG & static PNG avatars for mainstream AI agents** — **v1.2.0 Avatar Studio & Export Gallery** is a sleek, self-contained, 100% policy-compliant Orca plugin featuring live 60fps Canvas2D previews, **8 curated color themes**, read-only local Bot matching with deterministic distinct-color recommendations, and official **PNG / APNG export** via `window.orca.files.saveAs`.
 
 ![Agent Avatars Cover](assets/cover.png)
 
-## What's New in v1.1.0 — Smart Auto-Sync
+## Features (v1.2.0)
 
-All 3 auto-sync switches default to **OFF** on fresh install so your existing Bot avatars are never overwritten unexpectedly. Turn them on from the sidebar panel whenever you're ready:
+- **15 Seamless-Loop 512×512 Avatars**: Live 60fps Canvas2D gallery where every animation satisfies `frame(t=0) === frame(t=1)` with zero ping-pong playback.
+- **8 Curated Color Themes & Live Recoloring**: `Original`, `Emerald`, `Amber Gold`, `Coral Red`, `Ice Cyan`, `Sakura Rose`, `Neon Violet`, and `Electric Orange`. Switch swatches for an instant preview; exported APNGs and static PNGs apply exact `PLTE` palette remapping (preserving monochrome white-on-tinted-glow contrast and chromatic gradient depth) with IEEE CRC32 integrity and `≤ 620 KB` output.
+- **Read-Only Local Bot Matching & Distinct Colors**: Displays your local Orca Bots with their current thumbnail and base agent badge, automatically recommends the matching Agent avatar (`MATCH` / `匹配`), and deterministically assigns distinct palettes across Bots sharing the same base agent.
+- **Remember Per-Bot Picks**: Lock your preferred avatar or choose a custom color swatch for any Bot — saved strictly in Orca's official `orca.storage`.
+- **Real Icon Size Preview**: Toggle **24px / 32px / 64px** live previews to verify crispness at actual Orca sidebar and chat sizes.
+- **Official Export (`window.orca.files.saveAs`)**:
+  - **Export Animated APNG**: Saves a 512×512, 24-frame seamless-loop APNG (`<bot-or-agent>-<theme>-animated.png`).
+  - **Export Static PNG**: Saves a crisp Frame-0 512×512 PNG matching the selected theme (`<bot-or-agent>-<theme>-static.png`).
+  - Upload the exported `.png` in **Orca Bot Settings**. Direct one-click apply will return once Orca exposes an official Bot avatar API.
+- **Native Light & Dark Themes + Bilingual UI**: Syncs live with Orca's appearance and remembers your `中文 / EN`, preview mode, and size preferences in `orca.storage`.
 
-1. **Motion on Work (`autoStateMotion`)**: Automatically switches a Bot to its **animated APNG** when it is replying or running workers (`live === 'replying'` or active `running` tasks in `bots.chatTree`), and switches back to a pixel-identical **static PNG** (Frame 0) after a short idle debounce (`3.5s`).
-2. **Auto Base Model (`autoModelAvatar`)**: Continuously tracks each Bot's base agent (`antigravity`/`gemini` → Gemini, `codex` → Codex, `kimi` → Kimi, `claude`/`claude-agent-teams` → Claude, `grok` → Grok, `cursor` → Cursor, `minimax-code` → MiniMax, `trae` → Trae, `copilot` → Copilot, `qwen-code` → Qwen, `zcode` → ZCode, `qoder`/`qoder-cn` → Qoder, `codebuddy` → CodeBuddy, `dsh`/`reasonix` → DeepSeek, fallback → Orca) and updates its avatar whenever you switch agents in Orca settings.
-3. **Distinct Multi-Bot Colors (`autoVariantColors`)**: When multiple Bots share the same base agent, deterministically assigns each Bot a distinct color palette from **8 curated themes** (`Original`, `Emerald`, `Amber Gold`, `Coral Red`, `Ice Cyan`, `Sakura Rose`, `Neon Violet`, `Electric Orange`) — stable across restarts.
-4. **Per-Bot Controls**: Lock a specific Bot's avatar (`Lock Avatar`), exempt it from auto-sync (`Exempt`), or pick any of the 8 color swatches manually right from the panel.
-5. **Instant Zero-Decompression Recolor & Local Cache**: Master 512×512 APNGs are progressively cached under `~/.orca/agent-avatars-cache/v1/`. Recoloring edits only the indexed `PLTE` chunk with exact IEEE CRC32 (<2ms), and static Frame 0 extraction drops animation chunks (<0.5ms) with zero visual jump.
+## Local Filesystem Access
+
+This plugin is designed for strict transparency and zero unintended side effects:
+
+- **Read-only local Bot discovery**: Reads `~/.orca/bots/*/bot.json` and optional `~/.orca/bots/*/avatar.png` using read-only filesystem calls (`existsSync`, `readdirSync`, `readFileSync`) strictly to display your current Bots' thumbnails and compute matching avatar and distinct-color recommendations.
+- **Zero writes outside `orca.storage`**: Never creates, modifies, or deletes any file or directory under `~/.orca/` (no backup folders, no cache folders, no writes to `avatar.png` or `bot.json`).
+- **Official plugin storage only**: All UI preferences (`lang`, `previewSize`, `mode`) and per-Bot choices (locked avatar, color theme override) are stored strictly in Orca's `orca.storage` (`storage:own`).
+- **Zero subprocesses, zero private RPCs, zero network calls**: Does not spawn child processes, does not import internal Orca runtime modules, does not call undocumented host RPCs, and makes zero external network requests.
 
 ## Included 15 AI Agent Avatars
 
@@ -31,14 +43,6 @@ All 3 auto-sync switches default to **OFF** on fresh install so your existing Bo
 13. **Qoder** (`qoder`) — Purple-violet neon quantum ring `Q` with orbiting cyan orb
 14. **CodeBuddy** (`codebuddy`) — Teal-emerald friendly coding buddy emblem with cheerful blink
 15. **Orca** (`orca`) — Crisp black-and-white playful Orca whale over deep ocean gradient
-
-## Core Features
-
-- **Zero Runtime Dependencies**: Pure Node.js APNG encoder, instant `PLTE` recolorer, and Frame 0 static extractor (`<620 KB` per APNG).
-- **True Periodic Seamless Loops**: Every animation satisfies `frame(t=0) === frame(t=1)` with zero ping-pong playback.
-- **One-Click Apply + Auto Backup & Restore**: Backs up your Bot's previous `avatar.png` and `bot.json` `avatar` value to `~/.orca/agent-avatars-backups/<botKey>/` before every apply or first auto-sync write.
-- **Export PNG / APNG**: Save any avatar (with optional color theme) as a 512×512 static PNG or 24-frame seamless APNG.
-- **Native Orca Light & Dark Themes**: Syncs live with Orca's appearance and remembers your `中文 / EN`, mode, and preview size preferences.
 
 ## Screenshots
 
@@ -60,15 +64,24 @@ orca plugin open agent-avatars
 
 ## 中文简介
 
-**Agent Avatars** 是一款轻量、零外部依赖的 Orca 插件，内置 **15 款主流 AI Agent 无缝循环动态 APNG / 静态 PNG 头像**（512×512，纯数学周期循环无往返抖动）。
+**Agent Avatars v1.2.0** 是一款轻量、零外部依赖、**100% 符合 Orca 官方社区插件规范**的头像工坊与导出画廊插件，内置 **15 款主流 AI Agent 无缝循环 512×512 动态 APNG / 静态 PNG 头像**。
 
-### v1.1.0 智能联动亮点（默认全部关闭，按需开启）
+### v1.2.0 核心特性
 
-- **状态动静联动**：Bot 回复中或有后台 Worker 运行时自动切换为**动态 APNG**，持续空闲 `3.5s` 后自动切回像素完全一致的**静态 PNG**（Frame 0，零跳变）。
-- **基座自动适配**：持续监听各 Bot 的基座 Agent，切换基座后自动更新为对应品牌形象。
-- **同基座多色区分**：同一基座下多个 Bot 自动按确定性顺序分配 **8 套精选色板**（原版 / 翡翠绿 / 琥珀金 / 珊瑚红 / 冰海青 / 樱花粉 / 霓虹紫 / 电光橙），重启后配色依旧稳定。
-- **单 Bot 精细控制**：支持**锁定形象**（保留自定义形象同时享受动静切换）、**排除自动**及手动指定 8 色板。
-- **毫秒级零解压换色 + 母版缓存**：15 款母版 APNG 后台渐进缓存至 `~/.orca/agent-avatars-cache/v1/`，仅重写 `PLTE` 调色板与 CRC32（<2ms），零外部依赖。
+- **15 款 60fps 实时预览头像**：纯数学周期循环，满足 `frame(t=0) === frame(t=1)`，无往返抖动。
+- **8 套精选配色主题 & 实时换色**：支持原版品牌色 / 翡翠绿 / 琥珀金 / 珊瑚红 / 冰海青 / 樱花粉 / 霓虹紫 / 电光橙。导出时直接重写索引 `PLTE` 调色板并重算 IEEE CRC32，保持高对比度与渐变层次（`≤ 620 KB`）。
+- **只读本地 Bot 匹配与同基座多色推荐**：自动读取本地 Bot 基座并高亮推荐形象（`匹配`），同一基座下多个 Bot 按确定性顺序推荐不同配色主题，并支持在 `orca.storage` 中**锁定推荐**或自定义色板。
+- **24px / 32px / 64px 真实尺寸预览**：即时查看头像在 Orca 侧边栏与聊天界面的清晰度。
+- **官方文件导出（`window.orca.files.saveAs`）**：一键导出 **512×512 动态 APNG**（24 帧无缝循环）或 **静态 PNG**（与动态首帧色彩一致），保存后在 Orca Bot 设置中上传即可应用；待官方开放 Bot 头像 API 后将恢复一键应用。
+
+### 本地文件系统访问
+
+本插件坚持最小权限与完全透明原则：
+
+- **仅只读本地 Bot 信息**：仅使用 `existsSync`、`readdirSync`、`readFileSync` 只读访问 `~/.orca/bots/*/bot.json` 与 `~/.orca/bots/*/avatar.png`，仅用于展示当前 Bot 缩略图与生成匹配形象及多色推荐。
+- **零磁盘写入**：绝不在 `~/.orca/` 下创建、修改或删除任何文件或目录（无备份目录、无缓存目录、绝不改写 `avatar.png` 或 `bot.json`）。
+- **仅使用 `orca.storage`**：所有界面偏好（语言、尺寸、模式）及单 Bot 锁定/配色偏好均严格保存在官方 `orca.storage`（`storage:own`）中。
+- **零子进程、零私有 RPC、零网络请求**：不启动任何子进程，不加载任何 Orca 内部运行时模块，不调用未公开宿主 RPC，也不发起任何外部网络请求。
 
 ## Trademark Disclaimer / 商标声明
 

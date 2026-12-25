@@ -3,8 +3,8 @@
   "manifestVersion": 2,
   "id": "agent-avatars",
   "name": "Agent Avatars",
-  "version": "1.1.0",
-  "description": "15 seamless-loop animated APNG & static PNG avatars for mainstream AI agents with Smart Auto-Sync (working/idle motion switch, auto base-model adaptation, same-base multi-bot 8-color variants, per-bot lock & color override), one-click Bot apply, automatic backup/restore, and bilingual EN/ZH UI.",
+  "version": "1.2.0",
+  "description": "Avatar Studio & Export Gallery for Orca: 15 seamless-loop 512×512 AI agent avatars, 8 curated color themes with live recoloring, read-only local Bot matching with distinct-color recommendations, 24/32/64px size preview, bilingual EN/ZH UI, and official PNG/APNG export via saveAs.",
   "license": "MIT",
   "author": {
     "name": "Wynnhao",
@@ -20,13 +20,13 @@
   "screenshots": [
     {
       "path": "assets/screenshot-dark.png",
-      "alt": "Agent Avatars dark theme panel showing local Orca Bot selector, 15 live animated agent avatars, size switcher, and one-click apply bar",
-      "caption": "Dark theme: 15 live animated AI agent avatars, 24/32/64px size preview, and one-click apply",
+      "alt": "Agent Avatars v1.2 dark panel showing local Bot recommendations, 8 color swatches, 15 live animated avatars, and PNG/APNG export buttons",
+      "caption": "Dark theme: 15 live animated avatars, 8 color themes, read-only Bot matching, and PNG/APNG export",
       "theme": "dark"
     },
     {
       "path": "assets/screenshot-light.png",
-      "alt": "Agent Avatars light theme panel adapted to Orca light mode",
+      "alt": "Agent Avatars v1.2.0 light theme panel adapted to Orca light mode",
       "caption": "Light theme: native Orca theme adaptation with bilingual EN/ZH toggle",
       "theme": "light"
     }
@@ -62,7 +62,7 @@
         "id": "open-avatars",
         "text": "Agent Avatars",
         "icon": "bot",
-        "tooltip": "Open Agent Avatars to preview and apply 15 animated AI agent avatars",
+        "tooltip": "Open Agent Avatars Studio to preview 15 animated AI agent avatars, 8 color themes, and export PNG/APNG",
         "tone": "neutral",
         "command": "panel.open"
       }

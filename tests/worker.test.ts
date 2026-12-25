@@ -3,8 +3,8 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { decodePngToRgba, encodeApng, encodeStaticPng, parsePngChunks, validateApng } from './apng-encoder.ts'
-import activate, { discoverBots, isSafeBotKey, readBackupMeta, readBackupPngBase64, saveBotBackup } from './worker.ts'
+import { decodePngToRgba, encodeApng, encodeStaticPng, parsePngChunks, validateApng } from '../src/apng-encoder.ts'
+import activate, { discoverBotsReadOnly, isSafeBotKey } from '../src/worker.ts'
 
 function makeSyntheticFrame(w: number, h: number, frameIdx: number): Uint8Array {
   const rgba = new Uint8Array(w * h * 4)
@@ -13,7 +13,6 @@ function makeSyntheticFrame(w: number, h: number, frameIdx: number): Uint8Array 
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4
-      // Static dark gradient background (compresses cleanly)
       const bgR = 14 + Math.floor((x / w) * 18)
       const bgG = 22 + Math.floor((y / h) * 24)
       const bgB = 46 + Math.floor(((x + y) / (w + h)) * 32)
@@ -82,45 +81,46 @@ test('isSafeBotKey rejects path traversal and invalid names', () => {
   assert.equal(isSafeBotKey(''), false)
 })
 
-test('discoverBots and saveBotBackup/readBackupPngBase64 work cleanly in isolated temp dir', async () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'orca-avatars-test-'))
+test('discoverBotsReadOnly reads bots strictly read-only and assigns distinct color recommendations', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'orca-avatars-ro-test-'))
   try {
     const botsRoot = join(tmp, 'bots')
-    const backupRoot = join(tmp, 'backups')
-    const botDir = join(botsRoot, 'demo-bot')
-    mkdirSync(botDir, { recursive: true })
+    const botADir = join(botsRoot, 'alpha')
+    const botBDir = join(botsRoot, 'beta')
+    mkdirSync(botADir, { recursive: true })
+    mkdirSync(botBDir, { recursive: true })
 
     const samplePng = encodeStaticPng(makeSyntheticFrame(32, 32, 0), 32, 32)
-    writeFileSync(join(botDir, 'avatar.png'), samplePng)
+    writeFileSync(join(botADir, 'avatar.png'), samplePng)
     writeFileSync(
-      join(botDir, 'bot.json'),
-      JSON.stringify({ id: 'uuid-demo-1', name: 'Demo Bot', agent: 'claude', avatar: 'upload:abc' })
+      join(botADir, 'bot.json'),
+      JSON.stringify({ id: 'uuid-1', name: 'Alpha', agent: 'antigravity', avatar: 'upload:abc' })
+    )
+    writeFileSync(
+      join(botBDir, 'bot.json'),
+      JSON.stringify({ id: 'uuid-2', name: 'Beta', agent: 'antigravity' })
     )
 
-    const bots = await discoverBots({ botsRoot, backupRoot, offline: true })
-    assert.equal(bots.length, 1)
-    assert.equal(bots[0].key, 'demo-bot')
-    assert.equal(bots[0].name, 'Demo Bot')
-    assert.equal(bots[0].agent, 'claude')
+    const bots = discoverBotsReadOnly({ botsRoot })
+    assert.equal(bots.length, 2)
+    assert.equal(bots[0].key, 'alpha')
+    assert.equal(bots[0].mappedAvatarId, 'gemini')
+    assert.equal(bots[0].recommendedThemeId, 'default')
+    assert.equal(bots[0].slotIndex, 0)
+    assert.equal(bots[0].groupSize, 2)
     assert.ok(bots[0].avatarDataUrl?.startsWith('data:image/png;base64,'))
-    assert.equal(bots[0].hasBackup, false)
 
-    const savedMeta = saveBotBackup('demo-bot', 'uuid-demo-1', 'claude', 'animated', botsRoot, backupRoot)
-    assert.equal(savedMeta.hasOriginalPng, true)
-    assert.equal(savedMeta.hasLatestPng, true)
-    assert.equal(savedMeta.previousAvatar, 'upload:abc')
-
-    const readMeta = readBackupMeta('demo-bot', backupRoot)
-    assert.equal(readMeta?.lastAppliedAvatarId, 'claude')
-
-    const restoredB64 = readBackupPngBase64('demo-bot', 'original', backupRoot)
-    assert.equal(restoredB64, samplePng.toString('base64'))
+    assert.equal(bots[1].key, 'beta')
+    assert.equal(bots[1].mappedAvatarId, 'gemini')
+    assert.equal(bots[1].recommendedThemeId, 'emerald')
+    assert.equal(bots[1].slotIndex, 1)
+    assert.equal(bots[1].avatarDataUrl, null)
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }
 })
 
-test('worker activate registers all required panel RPC handlers and persists preferences', async () => {
+test('worker activate registers only compliant handlers and stores all preferences in orca.storage', async () => {
   const handlers = new Map<string, (input: unknown, ctx: unknown) => unknown>()
   const store = new Map<string, unknown>()
   const mockOrca = {
@@ -148,64 +148,28 @@ test('worker activate registers all required panel RPC handlers and persists pre
     }
   }
 
-  process.env.ORCA_AGENT_AVATARS_OFFLINE = '1'
   activate(mockOrca as never)
 
-  for (const rpc of [
+  const expected = [
     'avatars.init',
     'avatars.savePreference',
-    'avatars.log',
-    'avatars.stageChunk',
-    'avatars.cacheStatus',
-    'avatars.cacheMaster',
-    'avatars.getAutoSync',
-    'avatars.setAutoSync',
-    'avatars.setBotOverride',
-    'avatars.syncNow',
-    'avatars.stageFrame',
-    'avatars.exportApng',
-    'avatars.apply',
-    'avatars.restore'
-  ]) {
+    'avatars.setBotPreference',
+    'avatars.resetBotPreference',
+    'avatars.log'
+  ]
+  for (const rpc of expected) {
     assert.equal(handlers.has(rpc), true, `Missing handler: ${rpc}`)
   }
+  assert.equal(handlers.size, expected.length, 'No unexpected private RPC handlers should be registered')
 
-  // Test stageChunk rejects oversized chunk (>44 KiB)
-  await assert.rejects(
-    async () => {
-      await handlers.get('avatars.stageChunk')!(
-        { uploadId: 'too-big', chunkIndex: 0, totalChunks: 1, data: 'A'.repeat(45 * 1024) },
-        {}
-      )
-    },
-    /Chunk too large/
-  )
-
-  // Test stageChunk -> exportApng with packed binary frames
-  const pngABuf = encodeStaticPng(makeSyntheticFrame(32, 32, 0), 32, 32)
-  const pngBBuf = encodeStaticPng(makeSyntheticFrame(32, 32, 6), 32, 32)
-  const packed = Buffer.alloc(4 + 4 + pngABuf.length + 4 + pngBBuf.length)
-  packed.writeUInt32BE(2, 0)
-  packed.writeUInt32BE(pngABuf.length, 4)
-  pngABuf.copy(packed, 8)
-  packed.writeUInt32BE(pngBBuf.length, 8 + pngABuf.length)
-  pngBBuf.copy(packed, 12 + pngABuf.length)
-  const b64 = packed.toString('base64')
-  const chunkSize = 1000
-  const totalChunks = Math.ceil(b64.length / chunkSize)
-  for (let i = 0; i < totalChunks; i++) {
-    await handlers.get('avatars.stageChunk')!(
-      { uploadId: 'u1', chunkIndex: i, totalChunks, data: b64.slice(i * chunkSize, (i + 1) * chunkSize) },
-      {}
-    )
+  const initRes = (await handlers.get('avatars.init')!({}, {})) as {
+    totalAvatars: number
+    colorThemes: unknown[]
+    prefs: { lang: string; previewSize: number; mode: string }
   }
-  const chunkExported = (await handlers.get('avatars.exportApng')!(
-    { uploadId: 'u1', avatarId: 'gemini', themeId: 'emerald', fps: 12 },
-    {}
-  )) as { ok: boolean; apngBase64: string; frameCount: number }
-  assert.equal(chunkExported.ok, true)
-  assert.equal(chunkExported.frameCount, 2)
-  assert.equal(validateApng(Buffer.from(chunkExported.apngBase64, 'base64')).valid, true)
+  assert.equal(initRes.totalAvatars, 15)
+  assert.equal(initRes.colorThemes.length, 8)
+  assert.equal(initRes.prefs.lang, 'zh')
 
   const prefRes = (await handlers.get('avatars.savePreference')!(
     { lang: 'en', previewSize: 64, mode: 'static' },
@@ -216,18 +180,19 @@ test('worker activate registers all required panel RPC handlers and persists pre
   assert.equal(prefRes.prefs.previewSize, 64)
   assert.equal(prefRes.prefs.mode, 'static')
 
-  // Test stageFrame -> exportApng with 2 small frames
-  const pngA = encodeStaticPng(makeSyntheticFrame(32, 32, 0), 32, 32).toString('base64')
-  const pngB = encodeStaticPng(makeSyntheticFrame(32, 32, 6), 32, 32).toString('base64')
-  await handlers.get('avatars.stageFrame')!({ sessionId: 's1', index: 0, pngBase64: pngA }, {})
-  await handlers.get('avatars.stageFrame')!({ sessionId: 's1', index: 1, pngBase64: pngB }, {})
-  const exported = (await handlers.get('avatars.exportApng')!({ sessionId: 's1', fps: 12 }, {})) as {
-    ok: boolean
-    apngBase64: string
-    frameCount: number
-  }
-  assert.equal(exported.ok, true)
-  assert.equal(exported.frameCount, 2)
-  const check = validateApng(Buffer.from(exported.apngBase64, 'base64'))
-  assert.equal(check.valid, true)
+  const botPrefRes = (await handlers.get('avatars.setBotPreference')!(
+    { botKey: 'demo-bot', preference: { lockedAvatar: true, avatarId: 'claude', themeId: 'violet' } },
+    {}
+  )) as { ok: boolean; botPrefs: Record<string, { lockedAvatar?: boolean; avatarId?: string; themeId?: string }> }
+  assert.equal(botPrefRes.ok, true)
+  assert.equal(botPrefRes.botPrefs['demo-bot']?.lockedAvatar, true)
+  assert.equal(botPrefRes.botPrefs['demo-bot']?.avatarId, 'claude')
+  assert.equal(botPrefRes.botPrefs['demo-bot']?.themeId, 'violet')
+
+  const resetRes = (await handlers.get('avatars.resetBotPreference')!(
+    { botKey: 'demo-bot' },
+    {}
+  )) as { ok: boolean; botPrefs: Record<string, unknown> }
+  assert.equal(resetRes.ok, true)
+  assert.equal(resetRes.botPrefs['demo-bot'], undefined)
 })

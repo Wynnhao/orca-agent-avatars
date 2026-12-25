@@ -114,80 +114,7 @@
     }
     .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    /* Smart Auto-Sync Bar */
-    .autosync-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 5px;
-      padding: 6px 8px;
-      border-radius: 10px;
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      margin-bottom: 8px;
-    }
-    .autosync-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-      align-items: center;
-    }
-    .pill-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      border-radius: 999px;
-      padding: 3px 8px;
-      font-size: 10px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s;
-      white-space: nowrap;
-    }
-    .pill-toggle:hover { border-color: var(--accent); color: var(--text); }
-    .pill-toggle.on {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--text);
-    }
-    .pill-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--muted);
-      opacity: 0.55;
-      transition: all 0.15s;
-    }
-    .pill-toggle.on .pill-dot {
-      background: var(--success);
-      opacity: 1;
-      box-shadow: 0 0 6px rgba(16, 185, 129, 0.7);
-    }
-    .autosync-right {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .cache-pill {
-      font-size: 9.5px;
-      font-weight: 600;
-      color: var(--muted);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 2px 7px;
-      white-space: nowrap;
-    }
-    .cache-pill.ready {
-      color: var(--success);
-      border-color: rgba(16, 185, 129, 0.35);
-    }
-
-    /* Bot selector */
+    /* Bot selector (read-only local discovery) */
     .bot-bar {
       display: flex;
       gap: 6px;
@@ -234,26 +161,6 @@
       font-weight: 700;
       color: #e2e8f0;
     }
-    .status-dot {
-      position: absolute;
-      right: -2px;
-      bottom: -2px;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #64748b;
-      border: 1.5px solid var(--surface-elevated);
-    }
-    .status-dot.working {
-      background: var(--success);
-      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-      animation: pulse 1.6s infinite;
-    }
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-      70% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-    }
     .bot-chip-meta {
       display: flex;
       flex-direction: column;
@@ -268,7 +175,7 @@
       text-overflow: ellipsis;
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
     }
     .bot-chip-agent {
       font-size: 9px;
@@ -287,23 +194,23 @@
       flex-shrink: 0;
     }
 
-    /* Per-bot override & swatch bar */
-    .bot-override-bar {
+    /* Color theme swatch & per-bot preference bar */
+    .theme-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
       margin-top: 2px;
-      padding: 5px 7px;
-      border-radius: 9px;
-      border: 1px dashed var(--border);
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
       background: var(--bg);
     }
     .swatch-row {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
       flex-wrap: wrap;
     }
     .swatch-auto {
@@ -322,8 +229,8 @@
       color: var(--text);
     }
     .swatch-dot {
-      width: 15px;
-      height: 15px;
+      width: 16px;
+      height: 16px;
       border-radius: 50%;
       border: 1.5px solid rgba(255, 255, 255, 0.25);
       cursor: pointer;
@@ -337,6 +244,17 @@
     .swatch-dot.active {
       box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent);
       transform: scale(1.12);
+    }
+
+    .rec-pill {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 7px;
+      white-space: nowrap;
     }
 
     .controls-row {
@@ -377,7 +295,7 @@
     main {
       padding: 10px 12px;
       flex: 1;
-      padding-bottom: 104px;
+      padding-bottom: 122px;
     }
     .section-label {
       display: flex;
@@ -387,6 +305,13 @@
       color: var(--muted);
       margin-bottom: 8px;
       font-weight: 600;
+      gap: 8px;
+    }
+    .section-label span:last-child {
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .grid {
@@ -450,7 +375,7 @@
       color: #042f2e;
       font-size: 8.5px;
       font-weight: 800;
-      padding: 1px 4px;
+      padding: 1px 5px;
       border-radius: 999px;
       letter-spacing: 0.02em;
     }
@@ -462,10 +387,10 @@
       bottom: 0;
       background: var(--surface);
       border-top: 1px solid var(--border);
-      padding: 9px 12px;
+      padding: 9px 12px 8px;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 6px;
       z-index: 25;
       backdrop-filter: blur(8px);
     }
@@ -487,9 +412,7 @@
       flex-shrink: 0;
       transition: filter 0.18s ease;
     }
-    .selected-info {
-      min-width: 0;
-    }
+    .selected-info { min-width: 0; }
     .selected-title {
       font-weight: 700;
       font-size: 12px;
@@ -512,11 +435,12 @@
       flex: 1;
       border-radius: 9px;
       padding: 7px 10px;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
       cursor: pointer;
       border: 1px solid var(--border);
       transition: all 0.15s;
+      white-space: nowrap;
     }
     .btn-primary {
       background: var(--accent);
@@ -527,10 +451,17 @@
     .btn-secondary {
       background: var(--surface-elevated);
       color: var(--text);
-      flex: 0.72;
+      flex: 0.85;
     }
     .btn-secondary:hover { border-color: var(--accent); }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .footer-hint {
+      font-size: 9.5px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.3;
+    }
 
     .toast {
       position: fixed;
@@ -564,7 +495,7 @@
     .empty-bots {
       font-size: 11px;
       color: var(--muted);
-      padding: 6px 2px;
+      padding: 4px 2px;
     }
   </style>
 </head>
@@ -576,7 +507,7 @@
       <div class="brand">
         <canvas id="brandCanvas" class="brand-dot" width="512" height="512"></canvas>
         <h1 id="titleText">Agent Avatars</h1>
-        <span class="brand-sub" id="subtitleText">v1.1 · 15 seamless</span>
+        <span class="brand-sub" id="subtitleText">v1.2 · Studio</span>
       </div>
       <div class="actions-mini">
         <button class="icon-btn" id="langBtn" type="button">EN</button>
@@ -584,56 +515,34 @@
       </div>
     </div>
 
-    <!-- Smart Auto-Sync Control Bar -->
-    <div class="autosync-bar">
-      <div class="autosync-pills">
-        <button type="button" class="pill-toggle" id="toggleMotion" title="">
-          <span class="pill-dot"></span>
-          <span id="toggleMotionLabel">状态动静联动</span>
-        </button>
-        <button type="button" class="pill-toggle" id="toggleModel" title="">
-          <span class="pill-dot"></span>
-          <span id="toggleModelLabel">基座自动适配</span>
-        </button>
-        <button type="button" class="pill-toggle" id="toggleVariant" title="">
-          <span class="pill-dot"></span>
-          <span id="toggleVariantLabel">同基座多色</span>
-        </button>
-      </div>
-      <div class="autosync-right">
-        <span class="cache-pill" id="cachePill">0/15 母版</span>
-        <button type="button" class="icon-btn" id="syncNowBtn" style="display:none;padding:2px 7px;font-size:10px;">立即同步</button>
-      </div>
-    </div>
-
     <div id="botBar" class="bot-bar"></div>
 
-    <!-- Selected Bot inline override & 8-color swatch picker -->
-    <div id="botOverrideBar" class="bot-override-bar" style="display:none;">
+    <!-- 8-Color Theme Swatches & Per-Bot Recommendation Controls -->
+    <div class="theme-bar">
       <div class="swatch-row" id="swatchRow"></div>
-      <div class="actions-mini">
-        <button type="button" class="icon-btn" id="lockAvatarBtn" style="padding:2px 7px;font-size:10px;">锁定形象</button>
-        <button type="button" class="icon-btn" id="exemptBtn" style="padding:2px 7px;font-size:10px;">排除自动</button>
+      <div class="actions-mini" id="botPrefActions" style="display:none;">
+        <button type="button" class="icon-btn" id="lockAvatarBtn" style="padding:2px 7px;font-size:10px;">锁定推荐</button>
+        <button type="button" class="icon-btn" id="resetBotBtn" style="padding:2px 7px;font-size:10px;display:none;">重置</button>
       </div>
     </div>
 
     <div class="controls-row">
       <div class="segmented" id="modeToggle">
-        <button type="button" data-mode="animated" class="active" id="modeAnimBtn">动态 APNG</button>
-        <button type="button" data-mode="static" id="modeStaticBtn">静态 PNG</button>
+        <button type="button" data-mode="animated" class="active" id="modeAnimBtn">动态预览</button>
+        <button type="button" data-mode="static" id="modeStaticBtn">静态预览</button>
       </div>
       <div class="segmented" id="sizeToggle">
         <button type="button" data-size="24">24px</button>
         <button type="button" data-size="32" class="active">32px</button>
         <button type="button" data-size="64">64px</button>
       </div>
-      <button class="icon-btn" id="restoreBtn" type="button" disabled>还原备份</button>
+      <span class="rec-pill" id="readOnlyPill">只读推荐</span>
     </div>
   </header>
 
   <main>
     <div class="section-label">
-      <span id="galleryLabel">选择头像（60fps 实时预览）</span>
+      <span id="galleryLabel">15 款头像（60fps 实时预览）</span>
       <span id="selectedBotHint"></span>
     </div>
     <div id="grid" class="grid"></div>
@@ -646,17 +555,18 @@
         <div class="selected-info">
           <div class="selected-title">
             <span id="selectedName">Claude Code</span>
-            <span id="selectedThemeTag" class="cache-pill" style="font-size:9px;padding:1px 6px;"></span>
+            <span id="selectedThemeTag" class="rec-pill" style="font-size:9px;padding:1px 6px;"></span>
           </div>
-          <div class="selected-sub" id="selectedMeta">512×512 · 24f APNG</div>
+          <div class="selected-sub" id="selectedMeta">512×512 · 24f APNG · ≤620 KB</div>
         </div>
       </div>
       <div id="statusBadge" class="selected-sub"></div>
     </div>
     <div class="cta-row">
-      <button class="btn btn-secondary" id="downloadBtn" type="button">导出文件</button>
-      <button class="btn btn-primary" id="applyBtn" type="button">一键应用到 Bot</button>
+      <button class="btn btn-secondary" id="exportStaticBtn" type="button">导出静态 PNG</button>
+      <button class="btn btn-primary" id="exportApngBtn" type="button">导出动态 APNG</button>
     </div>
+    <div class="footer-hint" id="footerHint">保存后在 Orca Bot 设置中上传 .png 即可应用 · 待官方开放 Bot 头像 API 后支持一键应用</div>
   </footer>
 
   <script src="avatar-renderers.js"></script>
@@ -666,23 +576,25 @@
       'use strict';
 
       const R = window.AgentAvatarRenderers;
+      const B = window.AgentApngBrowser;
       const FRAME_COUNT = 24;
       const LOOP_SECONDS = 1.6;
       const EXPORT_FPS = 15;
-      const CHUNK_CHARS = 40000; // ~39 KiB strict cap, well under Orca's 65536-byte plugin.request limit
+      const TARGET_MAX_BYTES = 620 * 1024;
 
-      const DEFAULT_THEMES = [
-        { id: 'default', nameEn: 'Original', nameZh: '原版色', swatchHex: '#64748B', targetHue: null },
-        { id: 'emerald', nameEn: 'Emerald', nameZh: '翡翠绿', swatchHex: '#10B981', targetHue: 158 },
-        { id: 'amber', nameEn: 'Amber', nameZh: '琥珀金', swatchHex: '#F59E0B', targetHue: 38 },
-        { id: 'coral', nameEn: 'Coral', nameZh: '珊瑚红', swatchHex: '#F43F5E', targetHue: 350 },
-        { id: 'cyan', nameEn: 'Cyan', nameZh: '冰海青', swatchHex: '#06B6D4', targetHue: 189 },
-        { id: 'rose', nameEn: 'Rose', nameZh: '樱花粉', swatchHex: '#EC4899', targetHue: 325 },
-        { id: 'violet', nameEn: 'Violet', nameZh: '霓虹紫', swatchHex: '#8B5CF6', targetHue: 263 },
-        { id: 'orange', nameEn: 'Orange', nameZh: '电光橙', swatchHex: '#F97316', targetHue: 24 }
-      ];
+      const DEFAULT_THEMES = (B && Array.isArray(B.COLOR_THEMES))
+        ? B.COLOR_THEMES
+        : [
+            { id: 'default', nameEn: 'Original', nameZh: '原版品牌色', swatchHex: '#64748B', targetHue: null },
+            { id: 'emerald', nameEn: 'Emerald', nameZh: '翡翠绿', swatchHex: '#10B981', targetHue: 158 },
+            { id: 'amber', nameEn: 'Amber Gold', nameZh: '琥珀金', swatchHex: '#F59E0B', targetHue: 38 },
+            { id: 'coral', nameEn: 'Coral Red', nameZh: '珊瑚红', swatchHex: '#F43F5E', targetHue: 350 },
+            { id: 'cyan', nameEn: 'Ice Cyan', nameZh: '冰海青', swatchHex: '#06B6D4', targetHue: 189 },
+            { id: 'rose', nameEn: 'Sakura Rose', nameZh: '樱花粉', swatchHex: '#EC4899', targetHue: 325 },
+            { id: 'violet', nameEn: 'Neon Violet', nameZh: '霓虹紫', swatchHex: '#8B5CF6', targetHue: 263 },
+            { id: 'orange', nameEn: 'Electric Orange', nameZh: '电光橙', swatchHex: '#F97316', targetHue: 24 }
+          ];
 
-      // Approximate base hues for live CSS preview before instant PLTE recoloring
       const AVATAR_BASE_HUE = {
         claude: 18, codex: 160, kimi: 205, gemini: 265, deepseek: 225,
         grok: 215, cursor: 215, minimax: 348, trae: 350, copilot: 200,
@@ -692,79 +604,55 @@
       const I18N = {
         zh: {
           title: 'Agent Avatars',
-          subtitle: 'v1.1 · 智能联动',
-          anim: '动态 APNG',
-          stat: '静态 PNG',
-          restore: '还原备份',
-          gallery: '选择头像（60fps 实时预览）',
-          apply: '一键应用到 Bot',
-          download: '导出文件',
+          subtitle: 'v1.2 · Studio',
+          anim: '动态预览',
+          stat: '静态预览',
+          gallery: '15 款头像（60fps 实时预览）',
+          exportApng: '导出动态 APNG',
+          exportStatic: '导出静态 PNG',
           match: '匹配',
-          noBots: '未检测到本地 Orca Bot，仍可预览并导出 PNG/APNG。',
-          encoding: '正在渲染并编码 APNG',
-          uploading: '正在写入 Orca Bot…',
-          applied: '已应用',
-          restored: '已还原备份',
+          noBots: '未检测到本地 Orca Bot，仍可自由预览 15 款头像与 8 色主题并导出。',
+          encoding: '正在生成 512×512 动态 APNG…',
+          encodingStatic: '正在生成 512×512 静态 PNG…',
           exported: '已导出',
-          selectBotFirst: '请先选择目标 Bot',
-          noBackup: '该 Bot 暂无备份',
-          metaAnim: '512×512 · 24 帧无缝 APNG',
+          metaAnim: '512×512 · 24 帧无缝 APNG · ≤620 KB',
           metaStatic: '512×512 · 高清静态 PNG',
-          targetPrefix: '目标：',
           langSwitch: 'EN',
-          refresh: '刷新',
-          motionToggle: '状态动静联动',
-          modelToggle: '基座自动适配',
-          variantToggle: '同基座多色',
-          syncNow: '立即同步',
-          synced: '已完成同步',
-          mastersReady: '母版就绪',
-          mastersCaching: '缓存母版',
+          refresh: '刷新本地 Bot（只读）',
           autoColor: '自动',
-          lockAvatar: '锁定形象',
+          lockAvatar: '锁定推荐',
           lockedAvatar: '已锁定',
-          exempt: '排除自动',
-          exempted: '已排除',
-          working: '工作中',
-          idle: '空闲'
+          resetBot: '重置',
+          readOnly: '只读推荐',
+          readOnlyTip: '仅只读 ~/.orca/bots/*/bot.json 与 avatar.png，零写入；偏好存于 orca.storage',
+          slotHint: '同基座 #{n}/{m}',
+          footerHint: '保存后在 Orca Bot 设置中上传 .png 即可应用 · 待官方开放 Bot 头像 API 后支持一键应用'
         },
         en: {
           title: 'Agent Avatars',
-          subtitle: 'v1.1 · Smart Sync',
-          anim: 'Animated APNG',
-          stat: 'Static PNG',
-          restore: 'Restore',
-          gallery: 'Choose Avatar (60fps Live)',
-          apply: 'Apply to Bot',
-          download: 'Export',
+          subtitle: 'v1.2 · Studio',
+          anim: 'Animated',
+          stat: 'Static',
+          gallery: '15 Avatars (60fps Live)',
+          exportApng: 'Export Animated APNG',
+          exportStatic: 'Export Static PNG',
           match: 'MATCH',
-          noBots: 'No local Orca Bots found. You can still preview and export.',
-          encoding: 'Encoding APNG frames',
-          uploading: 'Uploading to Orca Bot…',
-          applied: 'Applied',
-          restored: 'Restored backup',
+          noBots: 'No local Orca Bots found. Preview all 15 avatars & 8 color themes and export freely.',
+          encoding: 'Generating 512×512 animated APNG…',
+          encodingStatic: 'Generating 512×512 static PNG…',
           exported: 'Exported',
-          selectBotFirst: 'Select a target Bot first',
-          noBackup: 'No backup for this Bot',
-          metaAnim: '512×512 · 24f seamless APNG',
+          metaAnim: '512×512 · 24f seamless APNG · ≤620 KB',
           metaStatic: '512×512 · Crisp static PNG',
-          targetPrefix: 'Target: ',
           langSwitch: '中文',
-          refresh: 'Refresh',
-          motionToggle: 'Motion on Work',
-          modelToggle: 'Auto Base Model',
-          variantToggle: 'Distinct Colors',
-          syncNow: 'Sync Now',
-          synced: 'Synced',
-          mastersReady: 'Masters Ready',
-          mastersCaching: 'Caching',
+          refresh: 'Refresh local Bots (read-only)',
           autoColor: 'Auto',
-          lockAvatar: 'Lock Avatar',
+          lockAvatar: 'Lock Pick',
           lockedAvatar: 'Locked',
-          exempt: 'Exempt',
-          exempted: 'Exempted',
-          working: 'Working',
-          idle: 'Idle'
+          resetBot: 'Reset',
+          readOnly: 'Read-Only',
+          readOnlyTip: 'Read-only scan of ~/.orca/bots/*/bot.json & avatar.png; zero writes; prefs stored in orca.storage',
+          slotHint: 'Variant #{n}/{m}',
+          footerHint: 'Upload the saved .png in Orca Bot Settings · Direct apply returns once an official Bot avatar API ships.'
         }
       };
 
@@ -777,17 +665,6 @@
         selectedAvatarId: 'claude',
         selectedThemeId: 'default',
         themes: DEFAULT_THEMES,
-        cachedMasters: [],
-        totalMasters: R.AGENTS.length,
-        prewarming: false,
-        autoSyncConfig: {
-          autoStateMotion: false,
-          autoModelAvatar: false,
-          autoVariantColors: false,
-          idleDebounceMs: 3500,
-          pollIntervalMs: 2000,
-          perBot: {}
-        },
         busy: false
       };
 
@@ -837,54 +714,31 @@
         return `hue-rotate(${Math.round(delta)}deg) saturate(1.08)`;
       }
 
-      function anyAutoOn() {
-        const c = state.autoSyncConfig;
-        return Boolean(c.autoStateMotion || c.autoModelAvatar || c.autoVariantColors);
-      }
-
-      function updateCachePill() {
-        const pill = document.getElementById('cachePill');
-        const count = state.cachedMasters.length;
-        const total = state.totalMasters || R.AGENTS.length;
-        if (count >= total) {
-          pill.textContent = `${count}/${total} ${t('mastersReady')}`;
-          pill.classList.add('ready');
-        } else {
-          pill.textContent = `${count}/${total} ${state.prewarming ? t('mastersCaching') + '…' : t('mastersReady')}`;
-          pill.classList.remove('ready');
-        }
-      }
-
       function applyTexts() {
         document.getElementById('titleText').textContent = t('title');
         document.getElementById('subtitleText').textContent = t('subtitle');
         document.getElementById('modeAnimBtn').textContent = t('anim');
         document.getElementById('modeStaticBtn').textContent = t('stat');
-        document.getElementById('restoreBtn').textContent = t('restore');
         document.getElementById('galleryLabel').textContent = t('gallery');
-        document.getElementById('applyBtn').textContent = t('apply');
-        document.getElementById('downloadBtn').textContent = t('download');
+        document.getElementById('exportApngBtn').textContent = t('exportApng');
+        document.getElementById('exportStaticBtn').textContent = t('exportStatic');
         document.getElementById('langBtn').textContent = t('langSwitch');
         document.getElementById('refreshBtn').title = t('refresh');
-
-        document.getElementById('toggleMotionLabel').textContent = t('motionToggle');
-        document.getElementById('toggleModelLabel').textContent = t('modelToggle');
-        document.getElementById('toggleVariantLabel').textContent = t('variantToggle');
-        document.getElementById('toggleMotion').classList.toggle('on', state.autoSyncConfig.autoStateMotion === true);
-        document.getElementById('toggleModel').classList.toggle('on', state.autoSyncConfig.autoModelAvatar === true);
-        document.getElementById('toggleVariant').classList.toggle('on', state.autoSyncConfig.autoVariantColors === true);
-
-        const syncNowBtn = document.getElementById('syncNowBtn');
-        syncNowBtn.textContent = t('syncNow');
-        syncNowBtn.style.display = anyAutoOn() ? 'inline-block' : 'none';
-        syncNowBtn.disabled = state.busy;
-
-        updateCachePill();
+        document.getElementById('readOnlyPill').textContent = t('readOnly');
+        document.getElementById('readOnlyPill').title = t('readOnlyTip');
+        document.getElementById('footerHint').textContent = t('footerHint');
 
         const bot = getSelectedBot();
-        document.getElementById('selectedBotHint').textContent = bot
-          ? `${t('targetPrefix')}${bot.name} (${bot.isWorking ? t('working') : t('idle')})`
-          : '';
+        const hintEl = document.getElementById('selectedBotHint');
+        if (bot) {
+          const variantInfo = bot.groupSize > 1
+            ? ' · ' + t('slotHint').replace('{n}', String(bot.slotIndex + 1)).replace('{m}', String(bot.groupSize))
+            : '';
+          hintEl.textContent = `${bot.name} (${bot.agent || 'orca'}${variantInfo})`;
+        } else {
+          hintEl.textContent = '';
+        }
+
         const agent = getAgentInfo(state.selectedAvatarId);
         document.getElementById('selectedName').textContent = state.lang === 'zh' ? agent.zhName : agent.name;
         const theme = getThemeInfo(state.selectedThemeId);
@@ -902,25 +756,25 @@
           btn.classList.toggle('active', Number(btn.dataset.size) === state.previewSize);
         });
 
-        document.getElementById('restoreBtn').disabled = state.busy || !bot || !bot.hasBackup;
-        document.getElementById('applyBtn').disabled = state.busy || !bot;
-        document.getElementById('downloadBtn').disabled = state.busy;
+        document.getElementById('exportApngBtn').disabled = state.busy;
+        document.getElementById('exportStaticBtn').disabled = state.busy;
 
         footerCanvas.style.width = state.previewSize + 'px';
         footerCanvas.style.height = state.previewSize + 'px';
         footerCanvas.style.filter = getPreviewCssFilter(state.selectedAvatarId, state.selectedThemeId);
 
-        const overrideBar = document.getElementById('botOverrideBar');
+        const prefActions = document.getElementById('botPrefActions');
         if (bot) {
-          overrideBar.style.display = 'flex';
+          prefActions.style.display = 'flex';
           const lockBtn = document.getElementById('lockAvatarBtn');
           lockBtn.textContent = bot.lockedAvatar ? '🔒 ' + t('lockedAvatar') : t('lockAvatar');
           lockBtn.classList.toggle('active', Boolean(bot.lockedAvatar));
-          const exemptBtn = document.getElementById('exemptBtn');
-          exemptBtn.textContent = bot.exempt ? t('exempted') : t('exempt');
-          exemptBtn.classList.toggle('active', Boolean(bot.exempt));
+          const resetBtn = document.getElementById('resetBotBtn');
+          resetBtn.textContent = t('resetBot');
+          const hasOverride = Boolean(bot.lockedAvatar || (bot.manualThemeId && bot.manualThemeId !== 'auto'));
+          resetBtn.style.display = hasOverride ? 'inline-block' : 'none';
         } else {
-          overrideBar.style.display = 'none';
+          prefActions.style.display = 'none';
         }
       }
 
@@ -930,41 +784,37 @@
         const bot = getSelectedBot();
         const manual = bot ? (bot.manualThemeId || 'auto') : 'auto';
 
-        const autoBtn = document.createElement('button');
-        autoBtn.type = 'button';
-        autoBtn.className = 'swatch-auto' + (manual === 'auto' ? ' active' : '');
-        autoBtn.textContent = t('autoColor');
-        autoBtn.onclick = async () => {
-          if (!bot) return;
-          bot.manualThemeId = 'auto';
-          state.selectedThemeId = bot.assignedThemeId || 'default';
-          renderSwatches();
-          updateCardFilters();
-          applyTexts();
-          await setBotOverride(bot.key, { themeId: 'auto' });
-        };
-        row.appendChild(autoBtn);
+        if (bot) {
+          const autoBtn = document.createElement('button');
+          autoBtn.type = 'button';
+          autoBtn.className = 'swatch-auto' + (manual === 'auto' ? ' active' : '');
+          autoBtn.textContent = t('autoColor');
+          autoBtn.onclick = async () => {
+            state.selectedThemeId = bot.recommendedThemeId || 'default';
+            updateCardFilters();
+            renderSwatches();
+            applyTexts();
+            await saveBotPreference(bot.key, { themeId: 'auto' });
+          };
+          row.appendChild(autoBtn);
+        }
 
         for (const theme of state.themes) {
+          const isActive = bot
+            ? state.selectedThemeId === theme.id && (manual === theme.id || (manual === 'auto' && bot.recommendedThemeId === theme.id))
+            : state.selectedThemeId === theme.id;
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'swatch-dot' + (state.selectedThemeId === theme.id && (manual === theme.id || !bot) ? ' active' : '');
+          btn.className = 'swatch-dot' + (isActive ? ' active' : '');
           btn.style.background = theme.swatchHex;
           btn.title = state.lang === 'zh' ? theme.nameZh : theme.nameEn;
           btn.onclick = async () => {
             state.selectedThemeId = theme.id;
+            updateCardFilters();
+            renderSwatches();
+            applyTexts();
             if (bot) {
-              bot.manualThemeId = theme.id;
-              bot.assignedThemeId = theme.id;
-              renderBots();
-              renderSwatches();
-              updateCardFilters();
-              applyTexts();
-              await setBotOverride(bot.key, { themeId: theme.id });
-            } else {
-              renderSwatches();
-              updateCardFilters();
-              applyTexts();
+              await saveBotPreference(bot.key, { themeId: theme.id });
             }
           };
           row.appendChild(btn);
@@ -993,10 +843,8 @@
           chip.className = 'bot-chip' + (bot.key === state.selectedBotKey ? ' active' : '');
           chip.onclick = () => {
             state.selectedBotKey = bot.key;
-            state.selectedAvatarId = bot.mappedAvatarId || R.matchAgentAvatarId(bot.agent);
-            state.selectedThemeId = bot.manualThemeId && bot.manualThemeId !== 'auto'
-              ? bot.manualThemeId
-              : (bot.assignedThemeId || 'default');
+            state.selectedAvatarId = bot.recommendedAvatarId || bot.mappedAvatarId || R.matchAgentAvatarId(bot.agent);
+            state.selectedThemeId = bot.assignedThemeId || 'default';
             renderBots();
             renderSwatches();
             renderGrid();
@@ -1016,10 +864,6 @@
             fb.textContent = (bot.name || bot.key).slice(0, 1).toUpperCase();
             wrap.appendChild(fb);
           }
-          const dot = document.createElement('span');
-          dot.className = 'status-dot' + (bot.isWorking ? ' working' : '');
-          dot.title = bot.isWorking ? t('working') : t('idle');
-          wrap.appendChild(dot);
           chip.appendChild(wrap);
 
           const meta = document.createElement('div');
@@ -1051,7 +895,7 @@
         grid.innerHTML = '';
         cardCanvases.clear();
         const bot = getSelectedBot();
-        const matchedId = bot ? (bot.mappedAvatarId || R.matchAgentAvatarId(bot.agent)) : null;
+        const matchedId = bot ? (bot.recommendedAvatarId || bot.mappedAvatarId || R.matchAgentAvatarId(bot.agent)) : null;
         const cardPx = Math.max(44, Math.min(72, state.previewSize === 24 ? 46 : state.previewSize === 64 ? 68 : 56));
 
         for (const agent of R.AGENTS) {
@@ -1100,66 +944,44 @@
         }
       }
 
-      async function setAutoSyncPatch(patch) {
+      async function saveBotPreference(botKey, preference) {
         if (!window.orca || !window.orca.plugin) return;
         try {
-          const res = await window.orca.plugin.request('avatars.setAutoSync', patch);
-          if (res?.autoSyncConfig) state.autoSyncConfig = res.autoSyncConfig;
-          if (Array.isArray(res?.states)) mergeLiveStates(res.states);
-          if (Array.isArray(res?.cachedMasters)) state.cachedMasters = res.cachedMasters;
-          renderBots();
-          renderSwatches();
-          applyTexts();
-          if (anyAutoOn()) {
-            const missing = Array.isArray(res?.missingForActive) ? res.missingForActive : [];
-            if (missing.length > 0) {
-              showToast(
-                (state.lang === 'zh' ? '正在缓存活跃 Bot 母版: ' : 'Caching active Bot masters: ') + missing.join(', '),
-                ''
-              );
-            }
-            prewarmMissingMasters({ triggerSyncAfterEach: true }).catch((err) => {
-              reportPanelError('prewarm', err);
-            });
+          const res = await window.orca.plugin.request('avatars.setBotPreference', {
+            botKey,
+            preference
+          });
+          if (Array.isArray(res?.bots)) {
+            state.bots = res.bots;
+            renderBots();
+            renderSwatches();
+            renderGrid();
+            applyTexts();
           }
         } catch (err) {
-          reportPanelError('setAutoSync', err);
+          reportPanelError('pref', err);
         }
       }
 
-      async function setBotOverride(botKey, override) {
+      async function resetBotPreference(botKey) {
         if (!window.orca || !window.orca.plugin) return;
         try {
-          const res = await window.orca.plugin.request('avatars.setBotOverride', { botKey, override });
-          if (res?.autoSyncConfig) state.autoSyncConfig = res.autoSyncConfig;
-          if (Array.isArray(res?.states)) mergeLiveStates(res.states);
-          renderBots();
-          renderSwatches();
-          applyTexts();
+          const res = await window.orca.plugin.request('avatars.resetBotPreference', { botKey });
+          if (Array.isArray(res?.bots)) {
+            state.bots = res.bots;
+            const bot = getSelectedBot();
+            if (bot) {
+              state.selectedAvatarId = bot.recommendedAvatarId || bot.mappedAvatarId;
+              state.selectedThemeId = bot.assignedThemeId || 'default';
+            }
+            renderBots();
+            renderSwatches();
+            renderGrid();
+            applyTexts();
+          }
         } catch (err) {
-          showToast(err && err.message ? err.message : String(err), 'error');
+          reportPanelError('reset', err);
         }
-      }
-
-      function mergeLiveStates(states) {
-        const byKey = new Map(states.map((s) => [s.botKey, s]));
-        for (const bot of state.bots) {
-          const s = byKey.get(bot.key);
-          if (!s) continue;
-          bot.isWorking = s.isWorking;
-          bot.agent = s.agent;
-          bot.mappedAvatarId = s.mappedAvatarId;
-          bot.assignedThemeId = s.assignedThemeId;
-          bot.lockedAvatar = s.lockedAvatar;
-          bot.exempt = s.exempt;
-          bot.manualThemeId = s.manualThemeId;
-          bot.effectiveMode = s.effectiveMode;
-          bot.slotIndex = s.slotIndex;
-        }
-      }
-
-      function sleep(ms) {
-        return new Promise((r) => setTimeout(r, ms));
       }
 
       function reportPanelError(scope, err) {
@@ -1174,6 +996,21 @@
         }
       }
 
+      function sanitizeFilenamePart(str) {
+        return String(str || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9._-]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+      }
+
+      function buildSuggestedName(kind) {
+        const bot = getSelectedBot();
+        const agent = getAgentInfo(state.selectedAvatarId);
+        const base = sanitizeFilenamePart(bot ? bot.key : agent.id) || agent.id;
+        const theme = state.selectedThemeId || 'default';
+        return `${base}-${theme}-${kind}.png`;
+      }
+
       function base64ToUint8Array(b64) {
         const bin = atob(b64);
         const out = new Uint8Array(bin.length);
@@ -1181,317 +1018,64 @@
         return out;
       }
 
-      function uint8ArrayToBase64(bytes) {
-        const STEP = 0x8000;
-        let binary = '';
-        for (let i = 0; i < bytes.length; i += STEP) {
-          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + STEP));
-        }
-        return btoa(binary);
-      }
-
-      function captureFrameDataUrl(avatarId, normT) {
-        const off = captureFrameDataUrl._cvs || (captureFrameDataUrl._cvs = document.createElement('canvas'));
-        off.width = 512;
-        off.height = 512;
-        const octx = off.getContext('2d');
-        R.renderAvatar(octx, avatarId, normT);
-        return off.toDataURL('image/png');
-      }
-
-      function packFramesBinary(avatarId) {
-        const buffers = [];
-        let totalBytes = 4;
-        for (let i = 0; i < FRAME_COUNT; i++) {
-          const dataUrl = captureFrameDataUrl(avatarId, i / FRAME_COUNT);
-          const pngBytes = base64ToUint8Array(dataUrl.split(',')[1]);
-          buffers.push(pngBytes);
-          totalBytes += 4 + pngBytes.length;
-        }
-        const packed = new Uint8Array(totalBytes);
-        const view = new DataView(packed.buffer);
-        view.setUint32(0, buffers.length, false);
-        let offset = 4;
-        for (const buf of buffers) {
-          view.setUint32(offset, buf.length, false);
-          offset += 4;
-          packed.set(buf, offset);
-          offset += buf.length;
-        }
-        return packed;
-      }
-
-      async function uploadChunkedBase64(base64, prefix, opts) {
-        const uploadId = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-        const totalChunks = Math.max(1, Math.ceil(base64.length / CHUNK_CHARS));
-        const showProgress = Boolean(opts && opts.showProgress);
-        const chunkDelayMs = (opts && opts.chunkDelayMs) || 0;
-
-        for (let i = 0; i < totalChunks; i++) {
-          const data = base64.slice(i * CHUNK_CHARS, (i + 1) * CHUNK_CHARS);
-          let attempts = 0;
-          while (true) {
-            try {
-              await window.orca.plugin.request('avatars.stageChunk', {
-                uploadId,
-                chunkIndex: i,
-                totalChunks,
-                data
-              });
-              break;
-            } catch (err) {
-              const msg = err && err.message ? err.message : String(err);
-              if (attempts < 2 && /rate|too many/i.test(msg)) {
-                attempts++;
-                await sleep(1600);
-                continue;
-              }
-              throw err;
-            }
-          }
-          if (showProgress) {
-            document.getElementById('statusBadge').textContent = `${i + 1}/${totalChunks}`;
-          }
-          if (chunkDelayMs > 0 && i + 1 < totalChunks) {
-            await sleep(chunkDelayMs);
-          }
-        }
-        return uploadId;
-      }
-
-      async function uploadPackedFrames(avatarId, prefix, opts) {
-        const packed = packFramesBinary(avatarId);
-        const b64 = uint8ArrayToBase64(packed);
-        return await uploadChunkedBase64(b64, prefix, opts);
-      }
-
-      async function uploadEncodedApng(avatarId, prefix, opts) {
-        const off = uploadEncodedApng._cvs || (uploadEncodedApng._cvs = document.createElement('canvas'));
+      function captureRgbaFrames(avatarId, count) {
+        const off = captureRgbaFrames._cvs || (captureRgbaFrames._cvs = document.createElement('canvas'));
         off.width = 512;
         off.height = 512;
         const octx = off.getContext('2d', { willReadFrequently: true });
         const rgbaFrames = [];
-        for (let i = 0; i < FRAME_COUNT; i++) {
-          R.renderAvatar(octx, avatarId, i / FRAME_COUNT);
+        for (let i = 0; i < count; i++) {
+          R.renderAvatar(octx, avatarId, i / count);
           rgbaFrames.push(new Uint8Array(octx.getImageData(0, 0, 512, 512).data.buffer));
         }
-        const encoded = await window.AgentApngBrowser.encodeApngBrowser(rgbaFrames, {
-          width: 512,
-          height: 512,
-          fps: EXPORT_FPS,
-          targetMaxBytes: 620 * 1024,
-          maxColors: 255
-        });
-        const b64 = uint8ArrayToBase64(encoded.bytes);
-        return await uploadChunkedBase64(b64, prefix, opts);
+        return rgbaFrames;
       }
 
-      async function prewarmMissingMasters(opts) {
-        if (state.prewarming || !window.orca || !window.orca.plugin) return;
-        const triggerSyncAfterEach = Boolean(opts && opts.triggerSyncAfterEach);
-        const cachedSet = new Set(state.cachedMasters);
-        const allIds = R.AGENTS.map((a) => a.id);
-        // Prioritize active Bots' mapped avatars FIRST
-        const priorityIds = [];
-        for (const bot of state.bots) {
-          const id = bot.mappedAvatarId || R.matchAgentAvatarId(bot.agent);
-          if (id && !cachedSet.has(id) && !priorityIds.includes(id)) priorityIds.push(id);
-        }
-        const remaining = allIds.filter((id) => !cachedSet.has(id) && !priorityIds.includes(id));
-        const queue = priorityIds.concat(remaining);
-        if (queue.length === 0) return;
-
-        state.prewarming = true;
-        updateCachePill();
-        let failedCount = 0;
-        try {
-          for (let q = 0; q < queue.length; q++) {
-            const avatarId = queue[q];
-            const isPriority = priorityIds.includes(avatarId);
-            try {
-              const apngUploadId = await uploadEncodedApng(avatarId, `cache-${avatarId}`, {
-                showProgress: false,
-                chunkDelayMs: isPriority ? 15 : 65
-              });
-              const res = await window.orca.plugin.request('avatars.cacheMaster', {
-                avatarId,
-                apngUploadId,
-                fps: EXPORT_FPS
-              });
-              if (Array.isArray(res?.cachedMasters)) {
-                state.cachedMasters = res.cachedMasters;
-                updateCachePill();
-              }
-              if ((triggerSyncAfterEach || anyAutoOn()) && isPriority) {
-                const syncRes = await window.orca.plugin.request('avatars.syncNow', {});
-                if (syncRes && Array.isArray(syncRes.applied) && syncRes.applied.length > 0) {
-                  showToast(`${t('synced')}: ${syncRes.applied.length}`, 'ok');
-                  await refreshBotsLightweight();
-                }
-              }
-            } catch (err) {
-              failedCount++;
-              reportPanelError(`cache:${avatarId}`, err);
-              if (failedCount >= 3) break;
-            }
-            // Small pause between background avatars to stay well under Orca's 200 msg/10s limit
-            if (q + 1 < queue.length) await sleep(isPriority ? 100 : 300);
-          }
-        } finally {
-          state.prewarming = false;
-          updateCachePill();
-        }
-      }
-
-      async function refreshBotsLightweight() {
-        if (!window.orca || !window.orca.plugin) return;
-        try {
-          const data = await window.orca.plugin.request('avatars.init', {});
-          if (Array.isArray(data?.bots)) {
-            state.bots = data.bots;
-            renderBots();
-            applyTexts();
-          }
-        } catch {
-          // ignore
-        }
-      }
-
-      async function handleApply() {
-        const bot = getSelectedBot();
-        if (!bot) return showToast(t('selectBotFirst'), 'error');
-        if (!window.orca || !window.orca.plugin) return;
-
-        state.busy = true;
-        applyTexts();
-        try {
-          let result;
-          const isCached = state.cachedMasters.includes(state.selectedAvatarId);
-          if (state.mode === 'animated' && isCached) {
-            showToast(t('uploading'));
-            result = await window.orca.plugin.request('avatars.apply', {
-              botId: bot.id,
-              botKey: bot.key,
-              avatarId: state.selectedAvatarId,
-              themeId: state.selectedThemeId,
-              mode: 'animated'
-            });
-          } else if (state.mode === 'static' && isCached) {
-            showToast(t('uploading'));
-            result = await window.orca.plugin.request('avatars.apply', {
-              botId: bot.id,
-              botKey: bot.key,
-              avatarId: state.selectedAvatarId,
-              themeId: state.selectedThemeId,
-              mode: 'static'
-            });
-          } else if (state.mode === 'animated') {
-            showToast(t('encoding') + '…');
-            const apngUploadId = await uploadEncodedApng(state.selectedAvatarId, 'apply', { showProgress: true });
-            showToast(t('uploading'));
-            result = await window.orca.plugin.request('avatars.apply', {
-              botId: bot.id,
-              botKey: bot.key,
-              avatarId: state.selectedAvatarId,
-              themeId: state.selectedThemeId,
-              mode: 'animated',
-              apngUploadId,
-              fps: EXPORT_FPS
-            });
-          } else {
-            showToast(t('uploading'));
-            const dataUrl = captureFrameDataUrl(state.selectedAvatarId, 0);
-            const uploadId = await uploadChunkedBase64(dataUrl.split(',')[1], 'static', { showProgress: true });
-            result = await window.orca.plugin.request('avatars.apply', {
-              botId: bot.id,
-              botKey: bot.key,
-              avatarId: state.selectedAvatarId,
-              themeId: state.selectedThemeId,
-              mode: 'static',
-              uploadId
-            });
-          }
-
-          if (result && result.ok) {
-            if (result.avatarDataUrl) bot.avatarDataUrl = result.avatarDataUrl;
-            bot.hasBackup = true;
-            bot.backup = result.backup;
-            const kb = Math.round(result.sizeBytes / 1024);
-            document.getElementById('statusBadge').textContent = `${kb} KB · ${result.frameCount}f`;
-            showToast(`${t('applied')}: ${bot.name} (${kb} KB)`, 'ok');
-            if (!state.cachedMasters.includes(state.selectedAvatarId) && state.mode === 'animated') {
-              state.cachedMasters.push(state.selectedAvatarId);
-              updateCachePill();
-            }
-            renderBots();
-          }
-        } catch (err) {
-          reportPanelError('apply', err);
-        } finally {
-          state.busy = false;
-          applyTexts();
-        }
-      }
-
-      async function handleDownload() {
-        if (!window.orca || !window.orca.plugin) return;
-        state.busy = true;
-        applyTexts();
-        const agent = getAgentInfo(state.selectedAvatarId);
-        try {
-          let bytes;
-          let filename;
-          const themeSuffix = state.selectedThemeId && state.selectedThemeId !== 'default' ? `-${state.selectedThemeId}` : '';
-          if (state.mode === 'animated') {
-            showToast(t('encoding') + '…');
-            const isCached = state.cachedMasters.includes(state.selectedAvatarId);
-            let res;
-            if (isCached) {
-              res = await window.orca.plugin.request('avatars.exportApng', {
-                avatarId: state.selectedAvatarId,
-                themeId: state.selectedThemeId,
-                fps: EXPORT_FPS
-              });
-            } else {
-              const uploadId = await uploadPackedFrames(state.selectedAvatarId, 'dl', { showProgress: true });
-              res = await window.orca.plugin.request('avatars.exportApng', {
-                uploadId,
-                avatarId: state.selectedAvatarId,
-                themeId: state.selectedThemeId,
-                fps: EXPORT_FPS
-              });
-            }
-            bytes = base64ToUint8Array(res.apngBase64);
-            filename = `${agent.id}${themeSuffix}-animated.png`;
-            document.getElementById('statusBadge').textContent = `${Math.round(res.sizeBytes / 1024)} KB · ${res.frameCount}f`;
-          } else {
-            const dataUrl = captureFrameDataUrl(state.selectedAvatarId, 0);
-            bytes = base64ToUint8Array(dataUrl.split(',')[1]);
-            filename = `${agent.id}${themeSuffix}-static.png`;
-            document.getElementById('statusBadge').textContent = `${Math.round(bytes.length / 1024)} KB · 1f`;
-          }
-
-          if (window.orca.files && typeof window.orca.files.saveAs === 'function') {
-            const saved = await window.orca.files.saveAs({
-              suggestedName: filename,
-              mimeType: 'image/png',
-              data: bytes
-            });
-            if (saved && saved.status === 'saved') {
-              showToast(`${t('exported')}: ${filename}`, 'ok');
-            }
-          } else {
-            const blob = new Blob([bytes], { type: 'image/png' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
+      async function savePngBytes(bytes, filename) {
+        if (window.orca && window.orca.files && typeof window.orca.files.saveAs === 'function') {
+          const saved = await window.orca.files.saveAs({
+            suggestedName: filename,
+            mimeType: 'image/png',
+            data: bytes
+          });
+          if (saved && saved.status === 'saved') {
             showToast(`${t('exported')}: ${filename}`, 'ok');
           }
+          return;
+        }
+        const blob = new Blob([bytes], { type: 'image/png' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`${t('exported')}: ${filename}`, 'ok');
+      }
+
+      async function handleExportApng() {
+        if (state.busy) return;
+        state.busy = true;
+        applyTexts();
+        try {
+          showToast(t('encoding'));
+          await new Promise((r) => setTimeout(r, 16));
+          const rgbaFrames = captureRgbaFrames(state.selectedAvatarId, FRAME_COUNT);
+          const encoded = await B.encodeApngBrowser(rgbaFrames, {
+            width: 512,
+            height: 512,
+            fps: EXPORT_FPS,
+            targetMaxBytes: TARGET_MAX_BYTES,
+            maxColors: 255
+          });
+          const finalBytes = state.selectedThemeId && state.selectedThemeId !== 'default'
+            ? B.recolorIndexedPngBrowser(encoded.bytes, state.selectedThemeId, state.selectedAvatarId)
+            : encoded.bytes;
+          const kb = Math.round(finalBytes.length / 1024);
+          document.getElementById('statusBadge').textContent = `${kb} KB · ${FRAME_COUNT}f`;
+          await savePngBytes(finalBytes, buildSuggestedName('animated'));
         } catch (err) {
           reportPanelError('export', err);
         } finally {
@@ -1500,41 +1084,40 @@
         }
       }
 
-      async function handleRestore() {
-        const bot = getSelectedBot();
-        if (!bot || !bot.hasBackup) return showToast(t('noBackup'), 'error');
+      async function handleExportStatic() {
+        if (state.busy) return;
         state.busy = true;
         applyTexts();
         try {
-          const res = await window.orca.plugin.request('avatars.restore', {
-            botId: bot.id,
-            botKey: bot.key,
-            which: 'latest'
-          });
-          if (res && res.ok) {
-            bot.avatarDataUrl = res.avatarDataUrl;
-            showToast(`${t('restored')}: ${bot.name}`, 'ok');
-            renderBots();
-          } else if (res && res.message) {
-            showToast(res.message, 'error');
+          showToast(t('encodingStatic'));
+          await new Promise((r) => setTimeout(r, 16));
+          let finalBytes;
+          if (state.selectedThemeId && state.selectedThemeId !== 'default') {
+            // Encode Frame 0 via indexed APNG pipeline & apply exact PLTE recolor so colors match animated export 100%
+            const rgbaFrames = captureRgbaFrames(state.selectedAvatarId, 1);
+            const encoded = await B.encodeApngBrowser(rgbaFrames, {
+              width: 512,
+              height: 512,
+              fps: EXPORT_FPS,
+              targetMaxBytes: TARGET_MAX_BYTES,
+              maxColors: 255
+            });
+            const recolored = B.recolorIndexedPngBrowser(encoded.bytes, state.selectedThemeId, state.selectedAvatarId);
+            finalBytes = B.extractStaticPngFromApngBrowser(recolored);
+          } else {
+            const off = captureRgbaFrames._cvs || (captureRgbaFrames._cvs = document.createElement('canvas'));
+            off.width = 512;
+            off.height = 512;
+            const octx = off.getContext('2d');
+            R.renderAvatar(octx, state.selectedAvatarId, 0);
+            const dataUrl = off.toDataURL('image/png');
+            finalBytes = base64ToUint8Array(dataUrl.split(',')[1]);
           }
+          const kb = Math.round(finalBytes.length / 1024);
+          document.getElementById('statusBadge').textContent = `${kb} KB · 1f`;
+          await savePngBytes(finalBytes, buildSuggestedName('static'));
         } catch (err) {
-          showToast(err && err.message ? err.message : String(err), 'error');
-        } finally {
-          state.busy = false;
-          applyTexts();
-        }
-      }
-
-      async function handleSyncNow() {
-        if (!window.orca || !window.orca.plugin) return;
-        state.busy = true;
-        applyTexts();
-        try {
-          const res = await window.orca.plugin.request('avatars.syncNow', {});
-          showToast(`${t('synced')}: ${(res?.applied || []).length}`, 'ok');
-        } catch (err) {
-          showToast(err && err.message ? err.message : String(err), 'error');
+          reportPanelError('export', err);
         } finally {
           state.busy = false;
           applyTexts();
@@ -1559,23 +1142,12 @@
           if (Array.isArray(data?.colorThemes) && data.colorThemes.length > 0) {
             state.themes = data.colorThemes;
           }
-          if (Array.isArray(data?.cachedMasters)) {
-            state.cachedMasters = data.cachedMasters;
-          }
-          if (typeof data?.totalMasters === 'number') {
-            state.totalMasters = data.totalMasters;
-          }
-          if (data?.autoSyncConfig) {
-            state.autoSyncConfig = data.autoSyncConfig;
-          }
           state.bots = Array.isArray(data?.bots) ? data.bots : [];
           if (!state.selectedBotKey && state.bots.length > 0) {
             const first = state.bots[0];
             state.selectedBotKey = first.key;
-            state.selectedAvatarId = first.mappedAvatarId || R.matchAgentAvatarId(first.agent);
-            state.selectedThemeId = first.manualThemeId && first.manualThemeId !== 'auto'
-              ? first.manualThemeId
-              : (first.assignedThemeId || 'default');
+            state.selectedAvatarId = first.recommendedAvatarId || first.mappedAvatarId || R.matchAgentAvatarId(first.agent);
+            state.selectedThemeId = first.assignedThemeId || 'default';
           } else if (state.selectedBotKey && !state.bots.some((b) => b.key === state.selectedBotKey)) {
             state.selectedBotKey = state.bots[0]?.key || null;
           }
@@ -1586,10 +1158,6 @@
         renderSwatches();
         renderGrid();
         applyTexts();
-        // Progressively prewarm missing master APNGs in background
-        if (window.orca && window.orca.plugin && state.cachedMasters.length < state.totalMasters) {
-          prewarmMissingMasters().catch(() => {});
-        }
       }
 
       // Wire controls
@@ -1601,42 +1169,23 @@
         savePrefs();
       };
       document.getElementById('refreshBtn').onclick = loadInit;
-      document.getElementById('applyBtn').onclick = handleApply;
-      document.getElementById('downloadBtn').onclick = handleDownload;
-      document.getElementById('restoreBtn').onclick = handleRestore;
-      document.getElementById('syncNowBtn').onclick = handleSyncNow;
-
-      document.getElementById('toggleMotion').onclick = () => {
-        setAutoSyncPatch({ autoStateMotion: !state.autoSyncConfig.autoStateMotion });
-      };
-      document.getElementById('toggleModel').onclick = () => {
-        setAutoSyncPatch({ autoModelAvatar: !state.autoSyncConfig.autoModelAvatar });
-      };
-      document.getElementById('toggleVariant').onclick = () => {
-        setAutoSyncPatch({ autoVariantColors: !state.autoSyncConfig.autoVariantColors });
-      };
+      document.getElementById('exportApngBtn').onclick = handleExportApng;
+      document.getElementById('exportStaticBtn').onclick = handleExportStatic;
 
       document.getElementById('lockAvatarBtn').onclick = () => {
         const bot = getSelectedBot();
         if (!bot) return;
         const nextLocked = !bot.lockedAvatar;
-        bot.lockedAvatar = nextLocked;
-        renderBots();
-        applyTexts();
-        setBotOverride(bot.key, {
+        saveBotPreference(bot.key, {
           lockedAvatar: nextLocked,
           avatarId: nextLocked ? state.selectedAvatarId : undefined
         });
       };
 
-      document.getElementById('exemptBtn').onclick = () => {
+      document.getElementById('resetBotBtn').onclick = () => {
         const bot = getSelectedBot();
         if (!bot) return;
-        const nextExempt = !bot.exempt;
-        bot.exempt = nextExempt;
-        renderBots();
-        applyTexts();
-        setBotOverride(bot.key, { exempt: nextExempt });
+        resetBotPreference(bot.key);
       };
 
       document.querySelectorAll('#modeToggle button').forEach((btn) => {
@@ -1655,24 +1204,13 @@
         };
       });
 
-      // Theme sync & live state push from worker
+      // Live Orca light/dark theme sync
       if (window.orca && typeof window.orca.on === 'function') {
         window.orca.on('theme', (theme) => {
           if (theme && theme.colorScheme === 'light') {
             document.documentElement.classList.add('light');
           } else {
             document.documentElement.classList.remove('light');
-          }
-        });
-        window.orca.on('avatars.stateChanged', (payload) => {
-          if (payload?.autoSyncConfig) state.autoSyncConfig = payload.autoSyncConfig;
-          if (Array.isArray(payload?.states)) {
-            mergeLiveStates(payload.states);
-            renderBots();
-            applyTexts();
-          }
-          if (Array.isArray(payload?.applied) && payload.applied.length > 0) {
-            refreshBotsLightweight();
           }
         });
       }

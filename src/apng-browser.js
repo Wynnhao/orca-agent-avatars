@@ -1,7 +1,8 @@
 /*
- * Browser-side zero-dependency 512x512 indexed delta APNG encoder.
- * Uses native CompressionStream('deflate') so panel -> worker IPC only ever
- * transfers compact <=620KB APNGs in <=40KB chunks (20x smaller than raw PNGs).
+ * Browser-side zero-dependency 512x512 indexed delta APNG encoder,
+ * instant PLTE color-theme recolorer, and static Frame-0 PNG extractor.
+ * Uses native CompressionStream('deflate') so export works 100% locally
+ * in the panel via window.orca.files.saveAs with zero large IPC payloads.
  */
 (function (root) {
   'use strict';
@@ -276,5 +277,217 @@
     return { bytes: bestBuf, paletteSize: last.maxColors, diffThreshold: last.diffThreshold };
   }
 
-  root.AgentApngBrowser = { encodeApngBrowser };
+  const COLOR_THEMES = [
+    { id: 'default', nameEn: 'Original', nameZh: '原版品牌色', swatchHex: '#64748B', targetHue: null },
+    { id: 'emerald', nameEn: 'Emerald', nameZh: '翡翠绿', swatchHex: '#10B981', targetHue: 158 },
+    { id: 'amber', nameEn: 'Amber Gold', nameZh: '琥珀金', swatchHex: '#F59E0B', targetHue: 38 },
+    { id: 'coral', nameEn: 'Coral Red', nameZh: '珊瑚红', swatchHex: '#F43F5E', targetHue: 350 },
+    { id: 'cyan', nameEn: 'Ice Cyan', nameZh: '冰海青', swatchHex: '#06B6D4', targetHue: 189 },
+    { id: 'rose', nameEn: 'Sakura Rose', nameZh: '樱花粉', swatchHex: '#EC4899', targetHue: 325 },
+    { id: 'violet', nameEn: 'Neon Violet', nameZh: '霓虹紫', swatchHex: '#8B5CF6', targetHue: 263 },
+    { id: 'orange', nameEn: 'Electric Orange', nameZh: '电光橙', swatchHex: '#F97316', targetHue: 24 }
+  ];
+
+  const MONOCHROME_AVATARS = new Set(['grok', 'cursor', 'orca']);
+
+  function readU32(arr, offset) {
+    return (
+      ((arr[offset] << 24) |
+        (arr[offset + 1] << 16) |
+        (arr[offset + 2] << 8) |
+        arr[offset + 3]) >>>
+      0
+    );
+  }
+
+  function parsePngChunks(bytes) {
+    const chunks = [];
+    if (bytes.length < 8) return chunks;
+    let offset = 8;
+    while (offset + 12 <= bytes.length) {
+      const length = readU32(bytes, offset);
+      if (offset + 12 + length > bytes.length) break;
+      const type = String.fromCharCode(
+        bytes[offset + 4],
+        bytes[offset + 5],
+        bytes[offset + 6],
+        bytes[offset + 7]
+      );
+      const data = bytes.subarray(offset + 8, offset + 8 + length);
+      const storedCrc = readU32(bytes, offset + 8 + length);
+      const calcCrc = crc32(bytes.subarray(offset + 4, offset + 8 + length));
+      chunks.push({ type, data, crcValid: storedCrc === calcCrc });
+      offset += 12 + length;
+      if (type === 'IEND') break;
+    }
+    return chunks;
+  }
+
+  function rgbToHsl(r, g, b) {
+    const rn = r / 255;
+    const gn = g / 255;
+    const bn = b / 255;
+    const max = Math.max(rn, gn, bn);
+    const min = Math.min(rn, gn, bn);
+    const l = (max + min) * 0.5;
+    let h = 0;
+    let s = 0;
+    const d = max - min;
+    if (d > 1e-6) {
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === rn) {
+        h = (gn - bn) / d + (gn < bn ? 6 : 0);
+      } else if (max === gn) {
+        h = (bn - rn) / d + 2;
+      } else {
+        h = (rn - gn) / d + 4;
+      }
+      h *= 60;
+    }
+    return [h, s, l];
+  }
+
+  function hueToRgb(p, q, t) {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+    if (tt < 1 / 2) return q;
+    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+    return p;
+  }
+
+  function hslToRgb(h, s, l) {
+    const hn = (((h % 360) + 360) % 360) / 360;
+    const sc = Math.max(0, Math.min(1, s));
+    const lc = Math.max(0, Math.min(1, l));
+    if (sc <= 1e-6) {
+      const v = Math.round(lc * 255);
+      return [v, v, v];
+    }
+    const q = lc < 0.5 ? lc * (1 + sc) : lc + sc - lc * sc;
+    const p = 2 * lc - q;
+    return [
+      Math.round(hueToRgb(p, q, hn + 1 / 3) * 255),
+      Math.round(hueToRgb(p, q, hn) * 255),
+      Math.round(hueToRgb(p, q, hn - 1 / 3) * 255)
+    ];
+  }
+
+  function shortestHueDelta(h, anchor) {
+    let d = ((h - anchor + 540) % 360) - 180;
+    if (d < -180) d += 360;
+    return d;
+  }
+
+  function findAnchorHue(plte) {
+    let sumCos = 0;
+    let sumSin = 0;
+    for (let i = 3; i + 2 < plte.length; i += 3) {
+      const [h, s, l] = rgbToHsl(plte[i], plte[i + 1], plte[i + 2]);
+      if (s < 0.14 || l < 0.08 || l > 0.9) continue;
+      const w = s * (1 - Math.abs(l - 0.5) * 1.4);
+      const rad = (h * Math.PI) / 180;
+      sumCos += Math.cos(rad) * w;
+      sumSin += Math.sin(rad) * w;
+    }
+    if (sumCos * sumCos + sumSin * sumSin < 1e-6) return 0;
+    return ((Math.atan2(sumSin, sumCos) * 180) / Math.PI + 360) % 360;
+  }
+
+  function recolorIndexedPngBrowser(apngBytes, themeId, avatarId) {
+    if (!themeId || themeId === 'default') return new Uint8Array(apngBytes);
+    const theme = COLOR_THEMES.find((t) => t.id === themeId);
+    if (!theme || theme.targetHue === null) return new Uint8Array(apngBytes);
+    const targetHue = theme.targetHue;
+    const isMono = MONOCHROME_AVATARS.has(String(avatarId || '').toLowerCase());
+    const chunks = parsePngChunks(apngBytes);
+    const parts = [PNG_SIG];
+
+    for (let c = 0; c < chunks.length; c++) {
+      const chunk = chunks[c];
+      if (chunk.type !== 'PLTE') {
+        parts.push(makeChunk(chunk.type, chunk.data));
+        continue;
+      }
+      const src = chunk.data;
+      const out = new Uint8Array(src);
+      const anchorHue = isMono ? 0 : findAnchorHue(src);
+
+      for (let i = 3; i + 2 < src.length; i += 3) {
+        const r = src[i];
+        const g = src[i + 1];
+        const b = src[i + 2];
+        const [h, s, l] = rgbToHsl(r, g, b);
+
+        if (isMono) {
+          if (l > 0.85 || l < 0.06) {
+            out[i] = r; out[i + 1] = g; out[i + 2] = b;
+            continue;
+          }
+          const midWeight = l < 0.14
+            ? (l - 0.06) / 0.08
+            : l > 0.60
+              ? (0.85 - l) / 0.25
+              : 1;
+          const auraSat = Math.max(0.45 * midWeight, Math.min(0.70, 0.45 + 0.25 * midWeight));
+          const finalSat = l > 0.72 ? Math.min(auraSat, 0.35) : auraSat;
+          const boostedL = l < 0.22 ? Math.min(0.28, l + 0.04 * midWeight) : l;
+          const [nr, ng, nb] = hslToRgb(targetHue, finalSat, boostedL);
+          out[i] = nr; out[i + 1] = ng; out[i + 2] = nb;
+        } else {
+          if (s < 0.08 || l > 0.94 || l < 0.04) {
+            out[i] = r; out[i + 1] = g; out[i + 2] = b;
+            continue;
+          }
+          const delta = shortestHueDelta(h, anchorHue);
+          const newH = (targetHue + delta * 0.58 + 360) % 360;
+          const newS = Math.min(0.95, Math.max(s, s < 0.45 ? s * 1.12 : s));
+          let newL = l;
+          if (themeId === 'amber' && l > 0.42 && l < 0.72) newL = Math.min(0.76, l + 0.04);
+          if (themeId === 'violet' && l < 0.25) newL = Math.min(0.32, l + 0.03);
+          const [nr, ng, nb] = hslToRgb(newH, newS, newL);
+          out[i] = nr; out[i + 1] = ng; out[i + 2] = nb;
+        }
+      }
+      parts.push(makeChunk('PLTE', out));
+    }
+
+    return concatUint8(parts);
+  }
+
+  function extractStaticPngFromApngBrowser(apngBytes) {
+    const chunks = parsePngChunks(apngBytes);
+    const parts = [PNG_SIG];
+    let sawIhdr = false, sawPlte = false, sawIdat = false, sawIend = false;
+    for (let c = 0; c < chunks.length; c++) {
+      const chunk = chunks[c];
+      if (chunk.type === 'IHDR') {
+        parts.push(makeChunk('IHDR', chunk.data));
+        sawIhdr = true;
+      } else if (chunk.type === 'PLTE') {
+        parts.push(makeChunk('PLTE', chunk.data));
+        sawPlte = true;
+      } else if (chunk.type === 'IDAT') {
+        parts.push(makeChunk('IDAT', chunk.data));
+        sawIdat = true;
+      } else if (chunk.type === 'IEND') {
+        parts.push(makeChunk('IEND', new Uint8Array(0)));
+        sawIend = true;
+        break;
+      }
+    }
+    if (!sawIhdr || !sawPlte || !sawIdat || !sawIend) {
+      throw new Error('APNG missing required static PNG chunks (IHDR/PLTE/IDAT/IEND)');
+    }
+    return concatUint8(parts);
+  }
+
+  root.AgentApngBrowser = {
+    encodeApngBrowser,
+    recolorIndexedPngBrowser,
+    extractStaticPngFromApngBrowser,
+    parsePngChunks,
+    COLOR_THEMES
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
